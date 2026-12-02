@@ -1,5 +1,9 @@
 FROM node:24-bookworm-slim AS base
-RUN apt-get update -y && apt-get install -y --no-install-recommends openssl libpcre2-8-0 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update -y \
+    && apt-get install -y --no-install-recommends \
+      openssl libpcre2-8-0 libzstd1 zlib1g \
+      libpam0g libpam-modules libpam-modules-bin libpam-runtime \
+    && rm -rf /var/lib/apt/lists/*
 
 FROM base AS deps
 WORKDIR /app
