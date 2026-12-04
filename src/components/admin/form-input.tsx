@@ -19,13 +19,17 @@ export function FormInput({
   required,
   className,
   type = "text",
-}: BaseProps & { type?: string }) {
+  list,
+  maxLength,
+}: BaseProps & { type?: string; list?: string; maxLength?: number }) {
   return (
-    <label className={cn("grid gap-2", className)}>
+    <label className={cn("grid content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <input
         name={name}
         type={type}
+        list={list}
+        maxLength={maxLength}
         defaultValue={defaultValue ?? ""}
         placeholder={placeholder}
         required={required}
@@ -47,7 +51,7 @@ export function FormTextarea({
   rows = 5,
 }: BaseProps & { rows?: number }) {
   return (
-    <label className={cn("grid gap-2", className)}>
+    <label className={cn("grid content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <textarea
         name={name}
@@ -94,22 +98,25 @@ export function FormFile({
   name,
   help,
   accept = "image/*",
+  multiple,
   className,
 }: {
   label: string;
   name: string;
   help?: string;
   accept?: string;
+  multiple?: boolean;
   className?: string;
 }) {
   return (
-    <label className={cn("grid gap-2", className)}>
+    <label className={cn("grid content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <input
         name={name}
         type="file"
         accept={accept}
-        className="rounded-md border border-brand-dark/12 bg-white px-3 py-2 text-sm text-brand-dark shadow-sm transition file:mr-3 file:rounded-md file:border-0 file:bg-brand file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-dark focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+        multiple={multiple}
+        className="h-11 w-full min-w-0 rounded-md border border-brand-dark/12 bg-white pr-2 text-sm text-brand-dark shadow-sm transition file:mr-3 file:h-full file:border-0 file:bg-brand/20 file:px-3 file:text-sm file:font-semibold file:text-brand-dark focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
       />
       {help ? <span className="text-xs leading-5 text-brand-dark/55">{help}</span> : null}
     </label>
@@ -126,7 +133,7 @@ export function FormSelect({
   options,
 }: BaseProps & { options: Array<{ label: string; value: string }> }) {
   return (
-    <label className={cn("grid gap-2", className)}>
+    <label className={cn("grid content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <select
         name={name}

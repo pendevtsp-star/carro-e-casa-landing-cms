@@ -15,6 +15,7 @@ type HeaderProps = {
   whatsappNumber: string;
   whatsappMessage: string;
   instagramUrl: string;
+  catalogVisible: boolean;
   appAccessEnabled: boolean;
   appAccessUrl: string;
   appAccessLabel: string;
@@ -37,6 +38,7 @@ export function Header({
   whatsappNumber,
   whatsappMessage,
   instagramUrl,
+  catalogVisible,
   appAccessEnabled,
   appAccessUrl,
   appAccessLabel,
@@ -44,6 +46,7 @@ export function Header({
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const links = catalogVisible ? [...navItems.slice(0, 3), ["Loja", "/loja"], ...navItems.slice(3)] : navItems;
   const whatsappUrl = buildWhatsappUrl(whatsappNumber, whatsappMessage);
 
   useEffect(() => {
@@ -102,8 +105,8 @@ export function Header({
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex" aria-label="Menu principal">
-          {navItems.map(([label, href]) => (
+        <nav className="hidden items-center gap-3 lg:flex xl:gap-6" aria-label="Menu principal">
+          {links.map(([label, href]) => (
             <Link
               key={href}
               href={href}
@@ -155,7 +158,7 @@ export function Header({
       >
         <div className="overflow-hidden">
           <Container className="flex flex-col gap-2 py-4">
-            {navItems.map(([label, href]) => (
+            {links.map(([label, href]) => (
               <Link
                 key={href}
                 href={href}

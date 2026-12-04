@@ -42,8 +42,11 @@ import {
   getSeoSetting,
   getSiteSetting,
 } from "@/lib/content";
+import { catalogEnabled } from "@/lib/catalog-data";
 import { pageMetadata } from "@/lib/metadata";
 import { buildWhatsappUrl } from "@/lib/utils";
+
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata(await getSeoSetting("home"));
@@ -84,6 +87,7 @@ export default async function HomePage() {
     getGoogleReviews(true),
   ]);
 
+  const catalogVisible = await catalogEnabled();
   const whatsappUrl = buildWhatsappUrl(settings.whatsappNumber, settings.whatsappMessage);
 
   return (
@@ -218,6 +222,7 @@ export default async function HomePage() {
               </p>
             </FadeIn>
             <FadeIn direction="left">
+              {catalogVisible && <Button href="/loja" variant="dark" className="mr-2">Ver Loja</Button>}
               <Button href={whatsappUrl} variant="dark" target="_blank">
                 <MessageCircle className="size-4" aria-hidden />
                 Chamar no WhatsApp

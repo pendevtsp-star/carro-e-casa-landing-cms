@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { Button } from "@/components/ui/button";
+import { buildWhatsappUrl } from "@/lib/utils";
 
 import { PublicShell } from "@/components/public/public-shell";
 import { Container } from "@/components/ui/container";
-import { getLegalPage, getSeoSetting } from "@/lib/content";
+import { getLegalPage, getSeoSetting, getSiteSetting } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TermosPage() {
-  const page = await getLegalPage("termos-de-uso");
+  const [page, site] = await Promise.all([getLegalPage("termos-de-uso"), getSiteSetting()]);
 
   return (
     <PublicShell>
@@ -21,6 +23,7 @@ export default async function TermosPage() {
           <article className="mt-8 whitespace-pre-line rounded-lg border border-brand-dark/10 bg-white p-6 text-base leading-8 text-brand-dark/70">
             {page.content}
           </article>
+          <Button className="mt-5" target="_blank" href={buildWhatsappUrl(site.whatsappNumber, "Olá, preciso de ajuda com um pedido do catálogo.")}>Falar com a loja sobre um pedido</Button>
         </Container>
       </main>
     </PublicShell>

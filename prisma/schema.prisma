@@ -213,3 +213,206 @@ model SeoSetting {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+enum CatalogPayment {
+  PIX
+  CARD
+  CARD_INSTALLMENTS
+}
+
+enum CatalogFulfillment {
+  PICKUP
+  DELIVERY
+}
+
+enum CatalogOrderStatus {
+  PENDING
+  CONFIRMED
+  CANCELED
+}
+
+enum CatalogOrderProgress {
+  TO_PREPARE
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  COMPLETED
+}
+
+model CatalogSetting {
+  pickupLeadTime   String?
+  deliveryLeadTime String?
+  monthlyHighlights Boolean @default(false)
+  id          String  @id @default("main")
+  enabled     Boolean @default(false)
+  pixEnabled  Boolean @default(false)
+  cardEnabled Boolean @default(false)
+  installmentsEnabled Boolean @default(false)
+  maxInstallments Int @default(2)
+  pixRate     Int     @default(0)
+  cardRate    Int     @default(0)
+  pixAllProducts  Boolean @default(false)
+  cardAllProducts Boolean @default(false)
+  paymentPromotionStack Boolean?
+}
+
+model CatalogCategory {
+  name     String           @id
+  key      String           @unique
+  pixRate  Int?
+  cardRate Int?
+  paymentPromotionStack Boolean?
+  products CatalogProduct[]
+}
+
+model CatalogProduct {
+  id             String                @id @default(cuid())
+  code           String                @unique
+  slug           String                @unique
+  name           String
+  category       String                @default("Sem categoria")
+  categoryRecord CatalogCategory       @relation(fields: [category], references: [name], onDelete: Restrict, onUpdate: Cascade)
+  archivedAt     DateTime?
+  summary        String
+  description    String                @db.Text
+  imageUrl       String
+  galleryImageUrls String[] @default([])
+  inventoryQuantity Int?
+  photoReference String?
+  price          Int
+  stock          Int                   @default(0)
+  active         Boolean               @default(false)
+  featured       Boolean               @default(false)
+  isKit          Boolean               @default(false)
+  promotionPrice Int?
+  promotionStart DateTime?
+  promotionEnd   DateTime?
+  pixDiscount    Boolean               @default(false)
+  cardDiscount   Boolean               @default(false)
+  stackDiscount  Boolean               @default(false)
+  components     CatalogKitComponent[] @relation("KitComponents")
+  usedInKits     CatalogKitComponent[] @relation("ComponentProducts")
+
+  @@index([category, archivedAt])
+}
+
+model CatalogKitComponent {
+  kitId     String
+  productId String
+  quantity  Int
+  kit       CatalogProduct @relation("KitComponents", fields: [kitId], references: [id], onDelete: Cascade)
+  product   CatalogProduct @relation("ComponentProducts", fields: [productId], references: [id])
+
+  @@id([kitId, productId])
+}
+
+enum CatalogCouponKind {
+  PERCENT
+  FIXED
+}
+
+model CatalogCoupon {
+  code            String            @id
+  kind            CatalogCouponKind
+  amount          Int
+  active          Boolean           @default(true)
+  validFrom       DateTime?
+  validUntil      DateTime?
+  minimumAmount   Int               @default(0)
+  oncePerCustomer Boolean           @default(false)
+}
+
+model CatalogDeliveryZone {
+  id       String @id @default(cuid())
+  key      String @unique
+  city     String
+  district String
+  state    String @default("AL")
+  fee      Int
+}
+
+enum CatalogBuyerType {
+  PERSON
+  COMPANY
+}
+
+enum CatalogInvoiceDelivery {
+  WHATSAPP
+  EMAIL
+}
+
+model CatalogCustomer {
+  id     String                  @id @default(cuid())
+  phone  String
+  access CatalogCustomerAccess[]
+  orders CatalogOrder[]
+}
+
+model CatalogCustomerAccess {
+  hash       String          @id
+  customerId String
+  recovery   Boolean         @default(false)
+  expiresAt  DateTime
+  customer   CatalogCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([expiresAt])
+}
+
+model CatalogOrder {
+  id          String             @id @default(cuid())
+  requestId   String             @unique
+  code        String             @unique
+  quoteKey    String
+  status      CatalogOrderStatus @default(PENDING)
+  progress    CatalogOrderProgress @default(TO_PREPARE)
+  leadTime    String?
+  paidAt      DateTime?
+  fulfillment CatalogFulfillment
+  payment     CatalogPayment?
+  installments Int?
+  region      String?
+  fee         Int?
+  subtotal    Int
+  discount    Int
+  promotion   Int
+  couponCode  String?
+  couponDiscount Int             @default(0)
+  couponCustomerKey String?
+  couponSingleUse Boolean         @default(false)
+  total       Int?
+  registered  Boolean            @default(false)
+  createdAt   DateTime           @default(now())
+  confirmedAt DateTime?
+  lines       CatalogOrderLine[]
+  buyerType        CatalogBuyerType?
+  invoiceDelivery  CatalogInvoiceDelivery?
+  invoiceIssuedAt  DateTime?
+  repeatCustomerId String?
+  repeatCustomer   CatalogCustomer? @relation(fields: [repeatCustomerId], references: [id], onDelete: SetNull)
+  repeatCnpj       String?
+  repeatDetails    Json?
+
+  @@index([couponCode, couponCustomerKey])
+  @@index([repeatCustomerId, confirmedAt])
+  @@index([repeatCustomerId, repeatCnpj, confirmedAt])
+  @@index([status, confirmedAt])
+  @@index([status, progress, createdAt])
+  @@index([status, paidAt, createdAt])
+  @@index([createdAt])
+}
+
+model CatalogOrderLine {
+  id         String       @id @default(cuid())
+  orderId    String
+  productId  String
+  name       String
+  code       String
+  quantity   Int
+  unitPrice  Int
+  promotion  Int
+  discount   Int
+  components Json
+  order      CatalogOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}

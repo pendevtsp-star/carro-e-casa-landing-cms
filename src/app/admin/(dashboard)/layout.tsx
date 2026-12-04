@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireAdmin } from "@/lib/admin-auth";
+import { getCurrentAdminUser } from "@/lib/admin-auth";
 import { AdminLayout } from "@/components/admin/admin-layout";
 
 export const metadata: Metadata = {
@@ -22,6 +22,6 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await requireAdmin();
-  return <AdminLayout role={session.user?.role ?? "admin"}>{children}</AdminLayout>;
+  const user = await getCurrentAdminUser();
+  return <AdminLayout role={user.role} name={user.name}>{children}</AdminLayout>;
 }

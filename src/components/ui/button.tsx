@@ -42,6 +42,7 @@ export function Button({
     return (
       <Link
         href={href}
+        data-ui-button={variant}
         className={classes}
         target={target ?? (isExternal ? "_blank" : undefined)}
         rel={isExternal ? "noopener noreferrer" : undefined}
@@ -53,7 +54,7 @@ export function Button({
   }
 
   return (
-    <button type={type} className={classes} disabled={disabled}>
+    <button type={type} data-ui-button={variant} className={classes} disabled={disabled}>
       {children}
     </button>
   );

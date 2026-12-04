@@ -51,6 +51,23 @@ select {
   text-wrap: balance;
 }
 
+[data-admin-panel] [data-ui-button] {
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  transition: none;
+  transform: none;
+  translate: none;
+  scale: none;
+}
+
+[data-admin-panel] [data-ui-button="primary"]:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+html:has([data-admin-menu][open]) {
+  overflow: hidden;
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
