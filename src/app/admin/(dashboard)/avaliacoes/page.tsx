@@ -3,7 +3,7 @@ import {
   syncGoogleReviews,
   updateGoogleReviewSetting,
 } from "@/app/admin/actions";
-import { AdminPage } from "@/components/admin/admin-page";
+import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
 import { FormCheckbox, FormInput, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -137,23 +137,13 @@ export default async function AvaliacoesPage({ searchParams }: PageProps) {
         </div>
       </Card>
 
-      <div className="grid gap-4">
+      <section className="grid gap-4" aria-labelledby="avaliacoes-sincronizadas">
+        <h2 id="avaliacoes-sincronizadas" className="text-lg font-bold">Avaliações sincronizadas</h2>
         {reviews.length > 0 ? (
           reviews.map((review: Review) => (
-            <Card key={review.id} className="p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-semibold text-brand-dark">{review.authorName}</h3>
-                  <p className="mt-1 text-sm text-brand-dark/55">
-                    {review.rating} de 5 estrelas
-                  </p>
-                </div>
-                <span className="rounded-full bg-brand/18 px-3 py-1 text-xs font-semibold text-brand-dark">
-                  Google
-                </span>
-              </div>
-              <p className="mt-4 text-sm leading-6 text-brand-dark/66">{review.text}</p>
-            </Card>
+            <AdminRecord key={review.id} title={review.authorName} meta={review.rating + " de 5 estrelas"}>
+              <p className="text-sm leading-6 text-stone-700">{review.text}</p>
+            </AdminRecord>
           ))
         ) : (
           <Card className="p-5">
@@ -163,7 +153,7 @@ export default async function AvaliacoesPage({ searchParams }: PageProps) {
             </p>
           </Card>
         )}
-      </div>
+      </section>
     </AdminPage>
   );
 }

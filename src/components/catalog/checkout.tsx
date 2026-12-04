@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { CreditCard, QrCode, WalletCards } from "lucide-react";
+import { ArrowRight, ClipboardList, CreditCard, MapPin, MessageCircle, Minus, Plus, QrCode, ShoppingBag, Store, Trash2, Truck, WalletCards } from "lucide-react";
 import { useState, useTransition } from "react";
 import { checkCatalogCoupon, prepareCatalogOrder } from "@/app/loja/actions";
 import { useCatalogCart } from "@/components/catalog/cart-provider";
@@ -10,6 +10,7 @@ import { CopyText } from "@/components/catalog/copy-text";
 import { CheckoutAddress, emptyAddress } from "@/components/catalog/checkout-address";
 import { CheckoutBuyer } from "@/components/catalog/checkout-buyer";
 import { CartTotals } from "@/components/catalog/cart-totals";
+import { ProductPhoto } from "@/components/catalog/product-photo";
 import {
   availableCreditInstallments, deliveryKey, estimatedLeadTime, formatPhone, installmentLabel, maxQuantity, merchandiseTotal, money, orderMessage, orderPaymentLabel, paymentOptions, phoneDigits, unitAmounts,
   type DeliveryZone, type Fulfillment, type FulfillmentTimes, type Payment, type PaymentSettings, type Product, type Quote,
@@ -18,10 +19,19 @@ import { buyerAddressText, buyerSchema, companyMessage, formatCnpj, type Buyer, 
 import { couponMinimumMessage, couponSavings, maxCouponCodeLength, normalizeCouponCode, type Coupon } from "@/lib/catalog-coupons";
 import { buildWhatsappUrl, cn } from "@/lib/utils";
 
-type CartProduct = Pick<Product, "id" | "slug" | "name" | "stock" | "price" | "promotionPrice" | "pixDiscount" | "cardDiscount" | "stackDiscount" | "categoryPaymentRule">;
+type CartProduct = Pick<Product, "id" | "slug" | "name" | "imageUrl" | "stock" | "price" | "promotionPrice" | "pixDiscount" | "cardDiscount" | "stackDiscount" | "categoryPaymentRule">;
 
-const inputStyle = "h-11 w-full rounded-md border border-neutral-300 bg-white px-3 font-normal text-brand-dark";
-const actionStyle = "inline-flex w-fit items-center rounded-md bg-brand px-4 py-2.5 text-sm font-bold text-brand-dark disabled:opacity-50";
+const inputStyle = "h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 font-normal text-brand-dark";
+const panelStyle = "rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-6";
+const headingStyle = "flex items-center gap-3 text-balance text-xl font-bold";
+const headingIcon = "size-9 shrink-0 rounded-lg bg-brand p-2 text-brand-dark";
+const buttonStyle = "inline-flex min-h-11 w-fit items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-dark disabled:cursor-not-allowed disabled:opacity-50";
+const actionStyle = cn(buttonStyle, "bg-brand text-brand-dark shadow-sm hover:bg-amber-400");
+const secondaryActionStyle = cn(buttonStyle, "border border-line bg-white text-brand-dark hover:border-brand-dark/40 hover:bg-brand/10");
+const choiceStyle = "group flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm font-semibold leading-tight hover:border-brand-dark/40 has-checked:border-brand-dark has-checked:bg-brand/15 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-dark has-disabled:cursor-not-allowed has-disabled:opacity-55";
+const choiceIcon = "size-7 shrink-0 rounded-md bg-brand/15 p-1.5 group-has-checked:bg-brand";
+const quantityControl = "inline-grid size-11 place-items-center text-brand-dark enabled:hover:bg-brand/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-dark disabled:cursor-not-allowed disabled:opacity-40";
+const whatsappSendHint = <>No WhatsApp, toque em <strong>Enviar</strong> para a loja receber seu pedido.</>;
 const methods = [
   { value: "PIX", label: "Pix", icon: QrCode },
   { value: "DEBIT", label: "Cartão de débito", icon: WalletCards },
@@ -92,6 +102,10 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
     total: fee === null ? null : merchandise - estimatedCouponDiscount + fee,
   };
   const request = { items, fulfillment, payment, installments: selectedInstallments, region, couponCode: couponCode || undefined };
+
+  function changeItemQuantity(id: string, quantity: number) {
+    if (setQuantity(id, quantity)) setReview(undefined);
+  }
 
   async function applyCouponCode(code: string) {
     setCouponError("");
@@ -186,50 +200,53 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
   if (!ready) return <p role="status" className="p-5">Carregando carrinho…</p>;
 
   if (prepared) return (
-    <section className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-6" aria-labelledby="pedido-pronto">
-      <h2 className="text-2xl font-extrabold" id="pedido-pronto">Pedido {prepared.code}</h2>
-      <p className="text-neutral-700">{prepared.link.includes("?") ? "Abra o WhatsApp e toque em Enviar para a loja receber o pedido." : "Copie o pedido, abra a conversa no WhatsApp e cole a mensagem para enviar."}</p>
-      <a href={prepared.link} target="_blank" rel="noopener noreferrer" className={actionStyle}>Abrir WhatsApp</a>
+    <section className={cn(panelStyle, "grid gap-4")} aria-labelledby="pedido-pronto">
+      <h2 className={headingStyle} id="pedido-pronto"><ClipboardList className={headingIcon} aria-hidden /> Pedido {prepared.code}</h2>
+      <p className="text-pretty text-neutral-700">
+        {!prepared.link.includes("?") && "Copie o pedido e cole a mensagem na conversa com a loja. "}
+        {whatsappSendHint}
+      </p>
+      <a href={prepared.link} target="_blank" rel="noopener noreferrer" className={actionStyle}><MessageCircle className="size-4" aria-hidden /> Abrir WhatsApp</a>
       <CopyText value={prepared.message} label="Copiar pedido" />
       <Link href="/loja" className="w-fit text-sm font-bold underline">Voltar à loja</Link>
     </section>
   );
 
   if (!items.length) return (
-    <div className="grid gap-4 rounded-xl bg-white p-6">
+    <div className={cn(panelStyle, "grid gap-4")}>
       <p>Seu carrinho está vazio.</p>
-      <Link className={actionStyle} href="/loja">Ver Loja</Link>
+      <Link className={actionStyle} href="/loja">Ver Loja <ArrowRight className="size-4" aria-hidden /></Link>
     </div>
   );
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[1fr_1fr]">
-      <section className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-5" aria-labelledby="cart-items-heading">
-        <h2 className="text-xl font-bold" id="cart-items-heading">Seus itens</h2>
-        <ul className="divide-y divide-neutral-200">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]">
+      <section className={cn(panelStyle, "grid gap-4")} aria-labelledby="cart-items-heading">
+        <h2 className={headingStyle} id="cart-items-heading"><ShoppingBag className={headingIcon} aria-hidden /> Seus itens</h2>
+        <ul className="divide-y divide-line">
           {items.map(item => {
             const product = productMap.get(item.id);
+            const productName = product?.name ?? "item indisponível";
+            const quantityLimit = Math.min(product?.stock ?? 0, maxQuantity);
             return (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div>
-                  {product ? <Link className="font-bold hover:underline" href={"/loja/" + product.slug}>{product.name}</Link> : <span>Produto indisponível</span>}
-                  {product && <p className="text-sm text-neutral-600">{item.quantity} × {money(product.promotionPrice ?? product.price)} · {money((product.promotionPrice ?? product.price) * item.quantity)}</p>}
+              <li key={item.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-3.5 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center">
+                <ProductPhoto imageUrl={product?.imageUrl ?? ""} alt="" showDefaultCover width={64} height={64}
+                  className="row-span-2 size-16 rounded-lg border border-line object-contain xl:row-span-1" />
+                <div className="min-w-0">
+                  {product ? <Link className="break-words font-bold hover:underline" href={"/loja/" + product.slug}>{product.name}</Link> : <span>Produto indisponível</span>}
+                  {product && <p className="text-sm text-neutral-600 tabular-nums">{item.quantity} × {money(product.promotionPrice ?? product.price)} · {money((product.promotionPrice ?? product.price) * item.quantity)}</p>}
                   {(product?.stock ?? 0) < item.quantity && <p className="text-sm text-red-800">Quantidade indisponível</p>}
                 </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm">
-                    <span className="sr-only">Quantidade de {product?.name ?? "item indisponível"}</span>
-                    <input type="number" min={1} max={Math.min(product?.stock ?? 0, maxQuantity)} value={item.quantity}
-                      disabled={!product || !product.stock || pending} className="h-9 w-16 rounded-md border border-neutral-300 px-2"
-                      onChange={event => {
-                        const quantity = event.currentTarget.valueAsNumber;
-                        if (Number.isInteger(quantity) && quantity > 0 && quantity <= Math.min(product?.stock ?? 0, maxQuantity)) {
-                          setQuantity(item.id, quantity);
-                          setReview(undefined);
-                        }
-                      }} />
-                  </label>
-                  <button type="button" disabled={pending} className="text-sm underline" onClick={() => { setQuantity(item.id, 0); setReview(undefined); }}>Remover<span className="sr-only"> {product?.name}</span></button>
+                <div className="col-start-2 flex flex-wrap items-center gap-2 xl:col-start-auto">
+                  <div className="inline-flex items-center overflow-hidden rounded-lg border border-line bg-background">
+                    <button type="button" className={quantityControl} aria-label={"Diminuir quantidade de " + productName}
+                      disabled={pending || item.quantity <= 1} onClick={() => changeItemQuantity(item.id, item.quantity - 1)}><Minus className="size-4" aria-hidden /></button>
+                    <output className="min-w-8 px-1 text-center text-sm font-bold tabular-nums" aria-label={"Quantidade de " + productName}>{item.quantity}</output>
+                    <button type="button" className={quantityControl} aria-label={"Aumentar quantidade de " + productName}
+                      disabled={pending || item.quantity >= quantityLimit} onClick={() => changeItemQuantity(item.id, item.quantity + 1)}><Plus className="size-4" aria-hidden /></button>
+                  </div>
+                  <button type="button" disabled={pending} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-neutral-700 hover:bg-red-50 hover:text-red-800 disabled:opacity-50"
+                    onClick={() => changeItemQuantity(item.id, 0)}><Trash2 className="size-4" aria-hidden /> Remover<span className="sr-only"> {product?.name}</span></button>
                 </div>
               </li>
             );
@@ -237,11 +254,11 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
         </ul>
         <CartTotals amounts={activeReview?.quote ?? estimatedAmounts} estimated={!activeReview} />
       </section>
-      <section className="rounded-xl border border-neutral-200 bg-white p-5">
+      <section className={cn(panelStyle, "bg-background")}>
         {error && <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-950" role="alert">{error}</p>}
         {activeReview && (
           <div className="grid gap-4">
-            <h2 className="text-xl font-bold">Revise seu pedido</h2>
+            <h2 className={headingStyle}><ClipboardList className={headingIcon} aria-hidden /> Revise seu pedido</h2>
             <p className="text-sm">{orderPaymentLabel(activeReview.quote.payment, activeReview.quote.installments, activeReview.quote.total)}</p>
             {activeReview.quote.minimumInstallment != null && <p className="text-sm text-neutral-700">Parcela mínima de {money(activeReview.quote.minimumInstallment)}.</p>}
             <p className="text-sm text-neutral-700">{buyerAddressText(activeReview.customer.address) ?? "Retirada no balcão"}</p>
@@ -257,14 +274,15 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
               {" · "}
               <Link href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline">Política de privacidade</Link>
             </p>
+            <p id="review-whatsapp-hint" className="text-pretty text-sm text-neutral-700">{whatsappSendHint}</p>
             <div className="flex flex-wrap gap-3">
-              <button type="button" disabled={pending} onClick={createOrder} className={actionStyle}>{pending ? "Abrindo WhatsApp…" : "Abrir WhatsApp"}</button>
-              <button type="button" disabled={pending} onClick={() => setReview(undefined)} className="text-sm font-bold underline">Editar dados</button>
+              <button type="button" disabled={pending} onClick={createOrder} className={actionStyle} aria-describedby="review-whatsapp-hint"><MessageCircle className="size-4" aria-hidden /> {pending ? "Abrindo WhatsApp…" : "Abrir WhatsApp"}</button>
+              <button type="button" disabled={pending} onClick={() => setReview(undefined)} className={secondaryActionStyle}>Editar dados</button>
             </div>
           </div>
         )}
           <form className={activeReview ? "hidden" : "grid gap-4"} onSubmit={reviewOrder}>
-            <h2 className="text-xl font-bold">Dados do pedido</h2>
+            <h2 className={headingStyle}><ClipboardList className={headingIcon} aria-hidden /> Dados do pedido</h2>
             <CheckoutBuyer name={name} setName={setName} phone={phone} setPhone={setPhone}
               company={company} setCompany={setCompany} remember={remember} setRemember={setRemember} restore={restorePreviousOrder}
               recoveryUrl={recoveryUrl} onForget={() => {
@@ -276,12 +294,18 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
                 setPayment(options.length === 1 ? options[0] : null);
                 setInstallments(2);
               }} />
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 text-sm font-bold">Como deseja receber?</legend>
-              <label className="flex gap-2 text-sm"><input type="radio" name="fulfillment" checked={fulfillment === "PICKUP"} onChange={() => { setFulfillment("PICKUP"); setLookingUpCep(false); }} /> Retirada no balcão</label>
-              <label className="flex gap-2 text-sm"><input type="radio" name="fulfillment" checked={fulfillment === "DELIVERY"} onChange={() => setFulfillment("DELIVERY")} /> Entrega</label>
+            <fieldset className="grid grid-cols-2 gap-2">
+              <legend className="mb-2 text-sm font-bold">Como deseja receber?</legend>
+              <label className={choiceStyle}><input type="radio" name="fulfillment" className="sr-only" checked={fulfillment === "PICKUP"} onChange={() => { setFulfillment("PICKUP"); setLookingUpCep(false); }} />
+                <Store className={choiceIcon} aria-hidden /> Retirada no balcão
+              </label>
+              <label className={choiceStyle}><input type="radio" name="fulfillment" className="sr-only" checked={fulfillment === "DELIVERY"} onChange={() => setFulfillment("DELIVERY")} />
+                <Truck className={choiceIcon} aria-hidden /> Entrega
+              </label>
             </fieldset>
-            {fulfillment === "PICKUP" ? <p className="text-sm text-neutral-700">{storeAddress}</p> : (
+            {fulfillment === "PICKUP" ? <p className="flex items-start gap-2 text-pretty text-sm text-neutral-700">
+              <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {storeAddress}
+            </p> : (
               <CheckoutAddress address={address} setAddress={setAddress} zone={zone} onLookup={setLookingUpCep} />
             )}
             {options.length > 0 ? (
@@ -292,16 +316,14 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
                     const selected = value === "CREDIT" ? creditSelected : payment === value;
                     const disabled = value === "CREDIT" && !settings.cardEnabled && parcelLimit < 2;
                     return (
-                      <label key={value} className={cn("flex min-h-14 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-brand sm:min-h-24 sm:flex-col sm:items-start sm:gap-2",
-                        selected && !disabled ? "border-brand-dark bg-brand/15 text-brand-dark" : "border-neutral-300 bg-white text-brand-dark",
-                        disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer hover:border-brand-dark")}>
+                      <label key={value} className={choiceStyle}>
                         <input name="payment" type="radio" required checked={selected && !disabled} disabled={disabled || pending} className="sr-only"
                           onChange={() => {
                             setPayment(value === "CREDIT" && !settings.cardEnabled ? "CARD_INSTALLMENTS" : value);
                             setInstallments(2);
                             setError("");
                           }} />
-                        <Icon className="size-5 shrink-0" aria-hidden />
+                        <Icon className={choiceIcon} aria-hidden />
                         <span>{label}</span>
                       </label>
                     );
@@ -309,7 +331,7 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
               </fieldset>
             ) : <p className="text-sm">Pagamento a combinar com a loja.</p>}
             {settings.installmentsEnabled && (creditSelected || (!settings.cardEnabled && parcelLimit < 2)) && (
-              <div className="grid gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+              <div className="grid gap-2 rounded-lg border border-line bg-brand/10 p-3">
                 {creditSelected && (settings.cardEnabled || parcelLimit >= 2) && (
                   <label className="grid gap-1 text-sm font-semibold">Número de parcelas
                     <select className={inputStyle} required disabled={pending} value={payment === "CREDIT" ? "1" : unavailableInstallments ? "" : installments}
@@ -326,7 +348,7 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
                     </select>
                   </label>
                 )}
-                <p className="text-sm text-neutral-700" aria-live="polite">
+                <p className="text-pretty text-sm text-neutral-700" aria-live="polite">
                   Parcela mínima de {money(settings.minimumInstallment)}.
                   {parcelLimit < 2 && " O valor atual ainda não permite parcelar."}
                   {parcelLimit >= 2 && unavailableInstallments && " Selecione a quantidade de parcelas novamente."}
@@ -345,14 +367,20 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
                   onKeyDown={event => {
                     if (event.key === "Enter") { event.preventDefault(); applyCoupon(); }
                   }} />
-                {checkedCoupon ? <button type="button" disabled={pending} className="text-sm font-bold underline"
+                {checkedCoupon ? <button type="button" disabled={pending} className={secondaryActionStyle}
                   onClick={() => { setCouponDraft(""); setAppliedCoupon(null); setCouponError(""); }}>Remover cupom</button>
-                  : <button type="button" disabled={pending} onClick={applyCoupon} className={actionStyle}>Aplicar cupom</button>}
+                  : <button type="button" disabled={pending} onClick={applyCoupon} className={secondaryActionStyle}>Aplicar cupom</button>}
               </div>
               {eligibleCoupon && <p role="status" className="text-sm text-green-800">Cupom aplicado.</p>}
               {couponFeedback && <p id="checkout-coupon-error" role="alert" className="text-sm text-red-800">{couponFeedback}</p>}
             </fieldset>
-            <button className={actionStyle} disabled={unavailable || unavailableInstallments || pending || (fulfillment === "DELIVERY" && lookingUpCep)}>{pending ? "Conferindo…" : "Revisar pedido"}</button>
+            <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p id="checkout-whatsapp-hint" className="text-pretty text-sm text-neutral-700">{whatsappSendHint}</p>
+              <button type="submit" data-metric-click="review-order" className={cn(actionStyle, "w-full sm:w-auto sm:shrink-0")} aria-describedby="checkout-whatsapp-hint"
+                disabled={unavailable || unavailableInstallments || pending || (fulfillment === "DELIVERY" && lookingUpCep)}>
+                {pending ? "Conferindo…" : "Revisar pedido"} <ArrowRight className="size-4" aria-hidden />
+              </button>
+            </div>
           </form>
       </section>
     </div>

@@ -1,7 +1,9 @@
 
 "use client";
 
+import { Package, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { adminAction, adminDangerAction } from "@/components/admin/admin-controls";
 
 type Part = { productId: string; quantity: number };
 
@@ -14,7 +16,7 @@ export function CatalogKitFields({ existingKind, initial, products, stock }: {
   const [kind, setKind] = useState(existingKind ?? "product");
   const [parts, setParts] = useState(() => initial.length ? initial : [{ productId: "", quantity: 1 }]);
   return (
-    <div className="grid gap-3 rounded-lg border border-neutral-200 p-4 sm:col-span-2">
+    <div className="grid gap-3 rounded-xl border border-line bg-brand/10 p-4 sm:col-span-2">
       {!existingKind && <label className="grid gap-1 text-sm font-bold">Tipo
         <select name="kind" value={kind} onChange={event => setKind(event.target.value as "product" | "kit")} className="h-11 rounded-md border border-neutral-300 bg-white px-3 font-normal">
           <option value="product">Produto avulso</option><option value="kit">Kit</option>
@@ -43,15 +45,16 @@ export function CatalogKitFields({ existingKind, initial, products, stock }: {
                     setParts(parts.map((current, i) => i === index ? { ...current, quantity } : current));
                   }} className="h-10 w-20 rounded-md border border-neutral-300 px-2" />
               </label>
-              <button type="button" disabled={parts.length === 1} className="h-10 text-sm underline disabled:opacity-40" onClick={() => setParts(parts.filter((_, i) => i !== index))}>Remover</button>
+              <button type="button" disabled={parts.length === 1} className={adminDangerAction} onClick={() => setParts(parts.filter((_, i) => i !== index))}><Trash2 className="size-4" aria-hidden /> Remover</button>
             </div>
           ))}
-          <button type="button" disabled={parts.length >= Math.min(products.length, 20)} className="w-fit text-sm font-bold underline disabled:opacity-40"
-            onClick={() => setParts([...parts, { productId: "", quantity: 1 }])}>Adicionar componente</button>
+          <button type="button" disabled={parts.length >= Math.min(products.length, 20)} className={adminAction}
+            onClick={() => setParts([...parts, { productId: "", quantity: 1 }])}><Plus className="size-4" aria-hidden /> Adicionar componente</button>
         </>
-      ) : <label className="grid gap-1 text-sm font-bold">Unidades separadas para o catálogo
+      ) : <label className="grid max-w-xs gap-2 text-sm font-bold">
+        <span className="flex items-center gap-2"><Package className="size-4" aria-hidden /> Estoque online (unidades)</span>
         <input name="stock" type="number" min={0} max={1_000_000} defaultValue={stock}
-          required className="h-11 rounded-md border border-neutral-300 px-3 font-normal" />
+          required className="h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 font-semibold tabular-nums" />
       </label>}
     </div>
   );

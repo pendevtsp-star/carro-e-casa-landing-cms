@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { Tag } from "lucide-react";
 import { saveCatalogPromotionDialogAction } from "@/app/admin/catalog-actions";
+import { adminAction } from "@/components/admin/admin-controls";
 import { CatalogPromotionConfirmation } from "@/components/admin/catalog-promotion-confirmation";
 import { FormCheckbox } from "@/components/admin/form-input";
 import { PromotionPeriodFields } from "@/components/admin/promotion-fields";
@@ -27,9 +29,9 @@ export function CatalogPromotionDialog({ id, name, ...promotion }: PromotionSnap
   return (
     <>
       <button type="button" aria-haspopup="dialog" aria-label={actionLabel + " de " + name}
-        className="min-h-7 whitespace-nowrap rounded px-2 text-xs font-semibold underline focus-visible:outline-2 focus-visible:outline-brand"
+        className={adminAction}
         onClick={() => { setError(null); setSnapshot(promotion); }}>
-        {actionLabel}
+        <Tag className="size-3.5 shrink-0" aria-hidden />{actionLabel}
       </button>
       {snapshot && (
         <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={titleId + "-produto"}
@@ -66,7 +68,7 @@ export function CatalogPromotionDialog({ id, name, ...promotion }: PromotionSnap
             {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" disabled={pending} onClick={() => dialog.current?.close()}
-                className="rounded-md px-4 text-sm font-semibold underline hover:bg-neutral-100 disabled:opacity-60">Cancelar</button>
+                className={adminAction}>Cancelar</button>
               <Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar promoção"}</Button>
             </div>
           </form>

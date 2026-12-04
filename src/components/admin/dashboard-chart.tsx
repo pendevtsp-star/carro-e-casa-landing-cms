@@ -1,4 +1,5 @@
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronDown } from "lucide-react";
+import { adminAction } from "@/components/admin/admin-controls";
 import type { DailyCount } from "@/lib/admin-overview";
 import { cn } from "@/lib/utils";
 
@@ -48,8 +49,10 @@ export function DashboardChart({ title, rows, color, unit, empty }: {
         </div>
       </div>
       {total === 0 && <p className="mt-3 text-sm text-stone-600">{empty}</p>}
-      <details className="mt-3 text-sm">
-        <summary className="w-fit cursor-pointer rounded-sm font-semibold text-stone-700 underline underline-offset-4 focus-visible:outline-2">Ver números por dia</summary>
+      <details className="group mt-3 text-sm">
+        <summary className={adminAction + " cursor-pointer list-none [&::-webkit-details-marker]:hidden"}>
+          Ver números por dia <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
+        </summary>
         <table className="mt-3 w-full text-left tabular-nums">
           <caption className="sr-only">{title}</caption>
           <thead><tr className="border-b border-stone-200"><th scope="col" className="p-1.5">Data</th><th scope="col" className="p-1.5 text-right">Total</th></tr></thead>

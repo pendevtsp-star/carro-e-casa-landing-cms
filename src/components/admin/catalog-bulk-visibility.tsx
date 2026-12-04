@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { saveAllCatalogVisibility } from "@/app/admin/catalog-actions";
+import { adminAction, adminDangerAction } from "@/components/admin/admin-controls";
 import { Button } from "@/components/ui/button";
 
 export function CatalogBulkVisibility() {
@@ -23,12 +25,12 @@ export function CatalogBulkVisibility() {
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Visibilidade de todos os itens">
         <button type="button" aria-haspopup="dialog" onClick={() => open(true)}
-          className="min-h-10 rounded-md border border-neutral-200 bg-white px-3 text-sm font-semibold hover:border-brand-dark focus-visible:outline-2 focus-visible:outline-brand">
-          Ativar todos
+          className={adminAction}>
+          <Eye className="size-4" aria-hidden /> Ativar todos
         </button>
         <button type="button" aria-haspopup="dialog" onClick={() => open(false)}
-          className="min-h-10 rounded-md border border-red-200 bg-white px-3 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-800">
-          Desativar todos
+          className={adminDangerAction}>
+          <EyeOff className="size-4" aria-hidden /> Desativar todos
         </button>
       </div>
       <p role="status" className="text-sm font-semibold text-green-800" hidden={!feedback}>{feedback}</p>
@@ -60,7 +62,7 @@ export function CatalogBulkVisibility() {
           {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
-              className="min-h-11 rounded-md px-4 text-sm font-semibold underline hover:bg-neutral-100 disabled:opacity-60">Cancelar</button>
+              className={adminAction}>Cancelar</button>
             <Button type="submit" variant={activate ? "primary" : "secondary"}
               className={activate ? undefined : "border-red-700 bg-red-700 text-white hover:border-red-800 hover:bg-red-800"} disabled={pending}>
               {pending ? "Salvando…" : label}

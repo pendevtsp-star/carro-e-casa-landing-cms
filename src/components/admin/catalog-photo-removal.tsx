@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { deleteCatalogPhotos } from "@/app/admin/catalog-actions";
+import { adminAction } from "@/components/admin/admin-controls";
 import { ProductPhoto } from "@/components/catalog/product-photo";
 import type { CatalogPhotos } from "@/lib/catalog-photo-removal";
 
@@ -49,7 +50,7 @@ export function CatalogPhotoRemoval({ id, cover, gallery }: CatalogPhotos & { id
         {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
-            className="min-h-11 rounded-md px-4 text-sm font-semibold underline hover:bg-neutral-100 disabled:opacity-60">Cancelar</button>
+            className={adminAction}>Cancelar</button>
           <button type="button" disabled={pending}
             className="min-h-11 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
             onClick={() => start(async () => {

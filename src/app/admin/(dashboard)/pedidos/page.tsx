@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BadgeCheck, ChevronDown, CircleCheck, CircleDollarSign, CircleX, Clock3, PackageCheck, Store, Truck } from "lucide-react";
 import { advanceOrderAction, cancelOrderAction, confirmOrderAction, recordPaymentAction, registerInvoiceAction, registerOrderAction } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
+import { adminAction, adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
 import { CatalogRecoveryLink } from "@/components/admin/catalog-recovery-link";
 import { Alert } from "@/components/admin/alert";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
@@ -74,7 +75,7 @@ export default async function OrdersPage({ searchParams }: {
   return (
     <AdminPage title="Pedidos" description="Localize os pedidos pelo código recebido no WhatsApp." saved={query.saved === "1"}>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
-      <section className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4" aria-label="Etapas dos pedidos">
+      <section className={adminPanel} aria-label="Etapas dos pedidos">
         <h2 className="text-lg font-bold">Etapas dos pedidos</h2>
         <nav className="flex flex-wrap items-center gap-2" aria-label="Etapas dos pedidos">
           {queueFilters.map(value => {
@@ -85,7 +86,7 @@ export default async function OrdersPage({ searchParams }: {
               <Icon className="size-4" aria-hidden />{label}
             </Link>;
           })}
-          {selected && <Link href="/admin/pedidos" className="px-2 text-sm underline">Todos os pedidos</Link>}
+          {selected && <Link href="/admin/pedidos" className={adminAction}>Todos os pedidos</Link>}
         </nav>
       </section>
       <form action="/admin/pedidos" className="grid items-end gap-3 rounded-xl border border-neutral-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
@@ -132,7 +133,7 @@ export default async function OrdersPage({ searchParams }: {
                 {order.status === "CONFIRMED" && !order.invoiceIssuedAt && (
                   <form action={registerInvoiceAction}>
                     <input type="hidden" name="id" value={order.id} />
-                    <button className="font-semibold underline" type="submit">Marcar nota como emitida</button>
+                    <button className={adminAction} type="submit">Marcar nota como emitida</button>
                   </form>
                 )}
               </div>
@@ -199,7 +200,7 @@ export default async function OrdersPage({ searchParams }: {
             {order.status !== "CANCELED" && <form action={cancelOrderAction} className="grid gap-2 border-t border-neutral-200 pt-3">
               <input type="hidden" name="id" value={order.id} />
               {order.status === "CONFIRMED" && <FormCheckbox label="As unidades retornaram ao estoque online" name="restock" />}
-              <button type="submit" className="w-fit text-sm font-semibold text-red-800 underline">Cancelar pedido</button>
+              <button type="submit" className={adminDangerAction}>Cancelar pedido</button>
             </form>}
           </div>
         </details>;

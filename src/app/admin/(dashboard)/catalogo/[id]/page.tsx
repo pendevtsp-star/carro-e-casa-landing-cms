@@ -1,8 +1,10 @@
 
 import Link from "next/link";
+import { ArrowLeft, ArrowUpRight, Image as ImageIcon, SlidersHorizontal } from "lucide-react";
 import { notFound } from "next/navigation";
 import { saveCatalogProduct } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
+import { adminAction, adminPanel } from "@/components/admin/admin-controls";
 import { Alert } from "@/components/admin/alert";
 import { CatalogKitFields } from "@/components/admin/catalog-kit-fields";
 import { CatalogPhotoRemoval } from "@/components/admin/catalog-photo-removal";
@@ -33,11 +35,12 @@ export default async function ProductEditor({ params, searchParams }: {
   if (product && !assets.some(asset => asset.value === product.imageUrl)) assets.push({ value: product.imageUrl, label: "Foto atual" });
 
   return (
-    <AdminPage title={product ? "Editar " + product.name : "Cadastrar produto ou kit"} saved={query.saved === "1"}>
-      <Link href="/admin/catalogo" className="w-fit text-sm font-bold underline">Voltar ao catálogo</Link>
+    <AdminPage title={product ? product.name : "Cadastrar produto ou kit"} saved={query.saved === "1"} actions={
+      <Button href="/admin/catalogo" variant="secondary"><ArrowLeft className="size-4" aria-hidden /> Voltar ao catálogo</Button>
+    }>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       {query.saved && !product && <Alert tone="success">Item cadastrado. Volte à lista para editá-lo.</Alert>}
-      <form action={saveCatalogProduct} className="grid items-start gap-5 rounded-xl border border-neutral-200 bg-white p-4 sm:grid-cols-2 sm:p-6">
+      <form action={saveCatalogProduct} className={adminPanel + " items-start gap-y-5 sm:grid-cols-2"}>
         {product && <>
           <input type="hidden" name="id" value={product.id} />
           <input type="hidden" name="expectedStock" value={product.stock} />
@@ -50,10 +53,9 @@ export default async function ProductEditor({ params, searchParams }: {
         <FormInput label="Código" name="code" defaultValue={product?.code} required />
         <FormSelect label="Categoria" name="category" defaultValue={product?.category ?? uncategorized}
           options={categories.map(category => ({ value: category, label: category }))} />
-        {product?.inventoryQuantity != null && <p className="rounded-md bg-neutral-100 p-3 text-sm text-neutral-800 sm:col-span-2">
-          Quantidade no inventário de origem: <strong>{product.inventoryQuantity.toLocaleString("pt-BR")}</strong>. Defina abaixo o saldo disponível para pedidos online.
-        </p>}
         <CurrencyInput label="Preço normal" name="price" cents={product?.price} required />
+        <CatalogKitFields existingKind={product ? (product.isKit ? "kit" : "product") : null} products={products}
+          initial={product?.components ?? []} stock={product?.stock ?? 0} />
         <FormTextarea label="Descrição curta" name="summary" rows={2} defaultValue={product?.summary} required className="sm:col-span-2" />
         <FormTextarea label="Descrição completa" name="description" defaultValue={product?.description} required className="sm:col-span-2" />
         <fieldset className="grid items-start gap-4 rounded-lg border border-neutral-200 p-4 sm:col-span-2">
@@ -61,8 +63,8 @@ export default async function ProductEditor({ params, searchParams }: {
           <p className="text-sm text-neutral-700">Até {maxCatalogPhotos} fotos por item, incluindo a capa. Limite de {maxCatalogUploadMb} MB por envio.</p>
           {product && <CatalogPhotoRemoval key={JSON.stringify([product.imageUrl, ...product.galleryImageUrls])}
             id={product.id} cover={product.imageUrl} gallery={product.galleryImageUrls} />}
-          {product?.photoReference && <a href={product.photoReference} target="_blank" rel="noreferrer" className="w-fit text-sm font-bold underline">Consultar referência do fabricante</a>}
-          {product?.inventoryQuantity != null && !product.photoReference && <a href={"https://www.google.com/search?" + new URLSearchParams({ tbm: "isch", q: product.name })} target="_blank" rel="noreferrer" className="w-fit text-sm font-bold underline">Buscar imagens deste item</a>}
+          {product?.photoReference && <a href={product.photoReference} target="_blank" rel="noreferrer" className={adminAction}><ArrowUpRight className="size-4" aria-hidden /> Consultar referência do fabricante</a>}
+          {product?.inventoryQuantity != null && !product.photoReference && <a href={"https://www.google.com/search?" + new URLSearchParams({ tbm: "isch", q: product.name })} target="_blank" rel="noreferrer" className={adminAction}><ImageIcon className="size-4" aria-hidden /> Buscar imagens deste item</a>}
           <div className="grid items-start gap-4 md:grid-cols-2">
             <FormSelect key={product?.imageUrl || "sem-capa"} label="Capa da biblioteca" name="imageUrl"
               options={product?.imageUrl ? assets.filter(asset => asset.value) : assets} defaultValue={product?.imageUrl} />
@@ -71,8 +73,6 @@ export default async function ProductEditor({ params, searchParams }: {
             <FormFile label="Enviar fotos adicionais" name="galleryFiles" accept="image/jpeg,image/png,image/webp,image/avif" multiple />
           </div>
         </fieldset>
-        <CatalogKitFields existingKind={product ? (product.isKit ? "kit" : "product") : null} products={products}
-          initial={product?.components ?? []} stock={product?.stock ?? 0} />
         <FormCheckbox label="Disponível no catálogo" name="active" defaultChecked={product?.active} />
         <FormCheckbox label="Mostrar em Destaques" name="featured" defaultChecked={product?.featured} />
         <fieldset className="grid items-start gap-4 rounded-lg border border-neutral-200 p-4 sm:col-span-2 md:grid-cols-3">
@@ -81,8 +81,8 @@ export default async function ProductEditor({ params, searchParams }: {
         </fieldset>
         <fieldset className="grid gap-3 rounded-lg border border-neutral-200 p-4 sm:col-span-2">
           <legend className="px-1 font-bold">Descontos por pagamento</legend>
-          <p className="text-sm text-neutral-700">Estas opções valem quando as regras gerais e da categoria deixam a decisão para o produto.{" "}
-            <Link href="/admin/catalogo/regras" className="font-semibold underline">Ver regras de desconto</Link></p>
+          <p className="text-sm text-neutral-700">Estas opções valem quando as regras gerais e da categoria deixam a decisão para o produto.</p>
+          <Link href="/admin/catalogo/regras" className={adminAction}><SlidersHorizontal className="size-4" aria-hidden /> Ver regras de desconto</Link>
           <div className="grid gap-3 sm:grid-cols-2">
             <FormCheckbox label="Aplica desconto Pix" name="pixDiscount" defaultChecked={product?.pixDiscount} />
             <FormCheckbox label="Aplica desconto no cartão à vista" name="cardDiscount" defaultChecked={product?.cardDiscount} />

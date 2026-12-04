@@ -3,6 +3,7 @@
 import { useId, useRef, useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 import { saveCatalogQuickEdit } from "@/app/admin/catalog-actions";
+import { adminAction } from "@/components/admin/admin-controls";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +40,7 @@ export function CatalogStockEdit({ id, name, stock }: { id: string; name: string
   return (
     <>
       <button type="button" aria-haspopup="dialog" aria-label={"Editar saldo online de " + name}
-        className="inline-flex min-h-9 items-center gap-2 rounded-md px-1 font-semibold text-brand-dark underline decoration-neutral-400 underline-offset-4 hover:bg-brand/15 focus-visible:outline-2 focus-visible:outline-brand"
+        className={cn(adminAction, "tabular-nums")}
         onClick={() => {
           setExpected(stock);
           setDraft(String(stock));
@@ -73,7 +74,7 @@ export function CatalogStockEdit({ id, name, stock }: { id: string; name: string
           {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" disabled={pending} onClick={() => dialog.current?.close()}
-              className="rounded-md px-4 text-sm font-semibold underline hover:bg-neutral-100 disabled:opacity-60">Cancelar</button>
+              className={adminAction}>Cancelar</button>
             <Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar saldo"}</Button>
           </div>
         </form>

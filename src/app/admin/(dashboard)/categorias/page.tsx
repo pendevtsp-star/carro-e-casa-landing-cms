@@ -1,8 +1,8 @@
 import { deleteCategory, saveCategory } from "@/app/admin/actions";
-import { AdminPage } from "@/components/admin/admin-page";
+import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
+import { adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
 import { FormCheckbox, FormInput, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { requireCapability } from "@/lib/admin-auth";
 import { getCategories } from "@/lib/content";
 
@@ -14,7 +14,7 @@ const iconOptions = ["Car", "Sparkles", "Home", "MessagesSquare", "BadgeCheck", 
 
 function CategoryForm({ category }: { category?: Awaited<ReturnType<typeof getCategories>>[number] }) {
   return (
-    <form action={saveCategory} className="grid gap-4 rounded-lg border border-brand-dark/10 bg-white p-5">
+    <form action={saveCategory} className="grid gap-4">
       {category ? <input type="hidden" name="id" value={category.id} /> : null}
       <div className="grid gap-4 md:grid-cols-2">
         <FormInput label="Nome" name="name" defaultValue={category?.name} required />
@@ -47,25 +47,25 @@ export default async function CategoriasPage({ searchParams }: PageProps) {
 
   return (
     <AdminPage
-      title="Categorias"
+      title="Categorias do site"
       description="Organize as soluções que aparecem na landing e suas mensagens de WhatsApp."
       saved={params.saved === "1"}
     >
-      <Card className="p-5">
-        <h2 className="mb-4 text-lg font-semibold text-brand-dark">Nova categoria</h2>
+      <section className={adminPanel}>
+        <h2 className="text-lg font-semibold text-brand-dark">Nova categoria</h2>
         <CategoryForm />
-      </Card>
+      </section>
       <div className="grid gap-4">
         {categories.map((category) => (
-          <Card key={category.id} className="grid gap-4 p-5">
+          <AdminRecord key={category.id} title={category.name} meta={category.isActive ? "Ativa" : "Oculta"}>
             <CategoryForm category={category} />
             <form action={deleteCategory}>
               <input type="hidden" name="id" value={category.id} />
-              <button type="submit" className="text-sm font-semibold text-red-700">
+              <button type="submit" className={adminDangerAction}>
                 Excluir categoria
               </button>
             </form>
-          </Card>
+          </AdminRecord>
         ))}
       </div>
     </AdminPage>

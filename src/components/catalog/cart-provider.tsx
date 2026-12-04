@@ -76,7 +76,7 @@ export function CartLink() {
   const { items, openCart } = useCatalogCart();
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   return (
-    <button type="button" onClick={openCart} aria-haspopup="dialog" aria-controls="catalog-cart-drawer" className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-bold text-brand-dark">
+    <button type="button" data-metric-click="cart" onClick={openCart} aria-haspopup="dialog" aria-controls="catalog-cart-drawer" className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-bold text-brand-dark">
       <ShoppingBag size={17} aria-hidden /> Carrinho <span className="rounded-full bg-brand-dark px-2 py-0.5 text-xs text-white">{count}</span>
     </button>
   );
@@ -88,7 +88,7 @@ export function AddToCart({ product }: { product: Pick<Product, "id" | "stock" |
   const [message, setMessage] = useState("");
   return (
     <>
-      <button type="button" disabled={quantity >= Math.min(product.stock, maxQuantity)}
+      <button type="button" data-metric-click="add-item" disabled={quantity >= Math.min(product.stock, maxQuantity)}
         aria-label={product.stock === 0 ? product.name + " esgotado" : "Adicionar " + product.name + " ao carrinho"}
         className="w-full rounded-lg bg-brand px-3 py-2.5 text-sm font-bold text-brand-dark hover:brightness-95 disabled:cursor-default disabled:bg-neutral-100 disabled:text-neutral-600"
         onClick={() => {

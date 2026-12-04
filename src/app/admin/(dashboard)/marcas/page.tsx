@@ -1,8 +1,8 @@
 import { deleteBrand, saveBrand } from "@/app/admin/actions";
-import { AdminPage } from "@/components/admin/admin-page";
+import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
+import { adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
 import { FormCheckbox, FormFile, FormInput, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { requireCapability } from "@/lib/admin-auth";
 import { getBrands } from "@/lib/content";
 import Image from "next/image";
@@ -15,7 +15,7 @@ function BrandForm({ brand }: { brand?: Awaited<ReturnType<typeof getBrands>>[nu
   const needsDarkLogoSurface = brand?.name.toLowerCase() === "vonixx";
 
   return (
-    <form action={saveBrand} className="grid gap-4 rounded-lg border border-brand-dark/10 bg-white p-5">
+    <form action={saveBrand} className="grid gap-4">
       {brand?.logoUrl ? (
         <div
           className={[
@@ -66,21 +66,21 @@ export default async function MarcasPage({ searchParams }: PageProps) {
       description="Cadastre marcas em destaque. Use placeholders quando a logo oficial ainda não tiver sido autorizada."
       saved={params.saved === "1"}
     >
-      <Card className="p-5">
-        <h2 className="mb-4 text-lg font-semibold text-brand-dark">Nova marca</h2>
+      <section className={adminPanel}>
+        <h2 className="text-lg font-semibold text-brand-dark">Nova marca</h2>
         <BrandForm />
-      </Card>
+      </section>
       <div className="grid gap-4">
         {brands.map((brand) => (
-          <Card key={brand.id} className="grid gap-4 p-5">
+          <AdminRecord key={brand.id} title={brand.name} meta={brand.isFeatured ? "Em destaque" : "Sem destaque"}>
             <BrandForm brand={brand} />
             <form action={deleteBrand}>
               <input type="hidden" name="id" value={brand.id} />
-              <button type="submit" className="text-sm font-semibold text-red-700">
+              <button type="submit" className={adminDangerAction}>
                 Excluir marca
               </button>
             </form>
-          </Card>
+          </AdminRecord>
         ))}
       </div>
     </AdminPage>

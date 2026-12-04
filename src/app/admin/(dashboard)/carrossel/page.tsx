@@ -1,8 +1,8 @@
 import { deleteCarouselSlide, saveCarouselSlide } from "@/app/admin/actions";
-import { AdminPage } from "@/components/admin/admin-page";
+import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
+import { adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
 import { FormCheckbox, FormFile, FormInput, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { requireCapability } from "@/lib/admin-auth";
 import { getCarouselSlides } from "@/lib/content";
 
@@ -12,7 +12,7 @@ type PageProps = {
 
 function SlideForm({ slide }: { slide?: Awaited<ReturnType<typeof getCarouselSlides>>[number] }) {
   return (
-    <form action={saveCarouselSlide} className="grid gap-4 rounded-lg border border-brand-dark/10 bg-white p-5">
+    <form action={saveCarouselSlide} className="grid gap-4">
       {slide ? <input type="hidden" name="id" value={slide.id} /> : null}
       <div className="grid gap-4 md:grid-cols-2">
         <FormInput label="Título" name="title" defaultValue={slide?.title} required />
@@ -47,25 +47,25 @@ export default async function CarrosselPage({ searchParams }: PageProps) {
 
   return (
     <AdminPage
-      title="Carrossel"
+      title="Banners"
       description="Gerencie banners, campanhas e destaques institucionais."
       saved={params.saved === "1"}
     >
-      <Card className="p-5">
-        <h2 className="mb-4 text-lg font-semibold text-brand-dark">Novo slide</h2>
+      <section className={adminPanel}>
+        <h2 className="text-lg font-semibold text-brand-dark">Novo slide</h2>
         <SlideForm />
-      </Card>
+      </section>
       <div className="grid gap-4">
         {slides.map((slide) => (
-          <Card key={slide.id} className="grid gap-4 p-5">
+          <AdminRecord key={slide.id} title={slide.title} meta={slide.isActive ? "Publicado" : "Oculto"}>
             <SlideForm slide={slide} />
             <form action={deleteCarouselSlide}>
               <input type="hidden" name="id" value={slide.id} />
-              <button type="submit" className="text-sm font-semibold text-red-700">
+              <button type="submit" className={adminDangerAction}>
                 Excluir slide
               </button>
             </form>
-          </Card>
+          </AdminRecord>
         ))}
       </div>
     </AdminPage>

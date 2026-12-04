@@ -1,8 +1,7 @@
 import { updateSeoSetting } from "@/app/admin/actions";
-import { AdminPage } from "@/components/admin/admin-page";
+import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
 import { FormInput, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { requireCapability } from "@/lib/admin-auth";
 import { getSeoSetting } from "@/lib/content";
 
@@ -11,23 +10,20 @@ type PageProps = {
 };
 
 const pages = [
-  ["home", "Home"],
-  ["faq", "FAQ"],
+  ["home", "Página inicial"],
+  ["faq", "Perguntas frequentes"],
   ["termos-de-uso", "Termos de Uso"],
   ["privacidade", "Privacidade"],
 ];
 
 function SeoForm({
   setting,
-  label,
 }: {
   setting: Awaited<ReturnType<typeof getSeoSetting>>;
-  label: string;
 }) {
   return (
-    <form action={updateSeoSetting} className="grid gap-4 rounded-lg border border-brand-dark/10 bg-white p-5">
+    <form action={updateSeoSetting} className="grid gap-4">
       <input type="hidden" name="page" value={setting.page} />
-      <h2 className="text-lg font-semibold text-brand-dark">{label}</h2>
       <FormInput label="Título SEO" name="title" defaultValue={setting.title} required />
       <FormTextarea label="Descrição SEO" name="description" defaultValue={setting.description} rows={3} required />
       <FormInput label="Palavras-chave" name="keywords" defaultValue={setting.keywords} />
@@ -50,9 +46,9 @@ export default async function SeoPage({ searchParams }: PageProps) {
     >
       <div className="grid gap-6">
         {settings.map((setting, index) => (
-          <Card key={setting.page} className="p-5">
-            <SeoForm setting={setting} label={pages[index][1]} />
-          </Card>
+          <AdminRecord key={setting.page} title={pages[index][1]}>
+            <SeoForm setting={setting} />
+          </AdminRecord>
         ))}
       </div>
     </AdminPage>

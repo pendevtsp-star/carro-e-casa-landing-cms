@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
+import { Pencil } from "lucide-react";
 import { renameCatalogCategory } from "@/app/admin/catalog-actions";
+import { adminAction } from "@/components/admin/admin-controls";
 import { FormInput } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
 
@@ -13,12 +15,12 @@ export function CatalogCategoryEditor({ name }: { name: string }) {
 
   return (
     <>
-      <button type="button" aria-label={"Editar " + name} aria-haspopup="dialog" className="underline" onClick={() => {
+      <button type="button" aria-label={"Editar " + name} aria-haspopup="dialog" className={adminAction} onClick={() => {
         setError(null);
         dialog.current?.querySelector("form")?.reset();
         dialog.current?.showModal();
         dialog.current?.querySelector("input")?.select();
-      }}>Editar</button>
+      }}><Pencil className="size-4" aria-hidden /> Editar</button>
       <dialog ref={dialog} aria-labelledby={title} onCancel={event => { if (pending) event.preventDefault(); }}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-neutral-200 bg-white p-5 text-brand-dark shadow-xl backdrop:bg-brand-dark/45 sm:p-6">
         <form className="grid gap-4" onSubmit={event => {
@@ -39,7 +41,7 @@ export function CatalogCategoryEditor({ name }: { name: string }) {
           {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" disabled={pending} onClick={() => dialog.current?.close()}
-              className="min-h-11 rounded-md px-4 text-sm font-semibold underline hover:bg-neutral-100 disabled:opacity-60">
+              className={adminAction}>
               Cancelar
             </button>
             <Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar categoria"}</Button>

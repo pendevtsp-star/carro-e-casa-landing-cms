@@ -3,6 +3,7 @@
 
 import { useState, useTransition } from "react";
 import { prepareCustomerRecovery } from "@/app/admin/catalog-actions";
+import { adminAction } from "@/components/admin/admin-controls";
 import { CopyText } from "@/components/catalog/copy-text";
 
 export function CatalogRecoveryLink({ orderId, phone }: { orderId: string; phone: string }) {
@@ -13,7 +14,7 @@ export function CatalogRecoveryLink({ orderId, phone }: { orderId: string; phone
   return (
     <div className="grid gap-2 rounded-lg border border-neutral-200 p-3 text-sm">
       <p>Para recuperar os dados, confirme que a conversa do pedido está com o número <strong>{phone}</strong>.</p>
-      <button type="button" className="w-fit font-bold underline disabled:opacity-50" disabled={pending}
+      <button type="button" className={adminAction} disabled={pending}
         onClick={() => startTransition(async () => {
           setError("");
           setLink("");

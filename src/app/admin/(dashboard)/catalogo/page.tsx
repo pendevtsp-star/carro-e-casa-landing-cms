@@ -1,7 +1,9 @@
 
 import Link from "next/link";
+import { ArrowUpRight, Pencil, Plus, Search, X } from "lucide-react";
 import { saveCatalogDiscounts } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
+import { adminAction, adminNameLink, adminPanel } from "@/components/admin/admin-controls";
 import { Alert } from "@/components/admin/alert";
 import { CatalogBulkVisibility } from "@/components/admin/catalog-bulk-visibility";
 import { CatalogSortSelect } from "@/components/admin/catalog-sort-select";
@@ -60,51 +62,53 @@ export default async function AdminCatalog({ searchParams }: {
   const clearFilters = sort === defaultOrder ? "/admin/catalogo" : "/admin/catalogo?ordenacao=" + sort.value;
   const now = new Date();
   return (
-    <AdminPage title="Catálogo" description="Cadastre produtos e kits, defina o estoque online e programe promoções." saved={query.saved === "1"}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button href="/admin/catalogo/novo">Novo produto ou kit</Button>
-        <Button href="/admin/catalogo/categorias" variant="secondary">Categorias</Button>
-        <Button href="/admin/catalogo/promocoes" variant="secondary">Promoções</Button>
-        <Button href="/admin/catalogo/cupons" variant="secondary">Cupons</Button>
-        <Button href="/admin/catalogo/regras" variant="secondary">Regras de desconto</Button>
-        <Button href="/admin/catalogo/configuracoes" variant="secondary">Pagamento e entrega</Button>
-        {settings.enabled && <Link href="/loja" className="text-sm font-bold underline">Abrir loja</Link>}
-      </div>
-      {(total > 0 || Boolean(search || category || photo)) && <CatalogBulkVisibility />}
+    <AdminPage title="Produtos e estoque" description="Gerencie produtos, kits, preços e saldo para venda online." saved={query.saved === "1"} actions={<>
+      <Button href="/admin/catalogo/novo"><Plus className="size-4" aria-hidden /> Novo produto ou kit</Button>
+      {settings.enabled && <Button href="/loja" variant="secondary">Abrir loja <ArrowUpRight className="size-4" aria-hidden /></Button>}
+    </>}>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       {!!categories.length && (
-        <form className="flex flex-wrap items-end gap-3" action="/admin/catalogo">
-          <FormInput label="Nome ou código" name="busca" type="search" defaultValue={search} />
-          <FormSelect label="Categoria" name="categoria" defaultValue={category} options={[
-            { value: "", label: "Todas" }, ...categories.map(name => ({ value: name, label: name })),
-          ]} />
-          <FormSelect label="Foto" name="foto" defaultValue={photo} options={[
-            { value: "", label: "Todas" }, { value: "com", label: "Com foto" }, { value: "sem", label: "Sem foto" },
-          ]} />
-          <CatalogSortSelect value={sort.value} options={[...catalogOrderOptions]} />
-          <Button type="submit" variant="secondary">Buscar</Button>
-          {(search || category || photo) && <Link href={clearFilters} className="self-center text-sm underline">Limpar</Link>}
+        <form className={adminPanel} action="/admin/catalogo">
+          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.5fr)]">
+            <FormInput label="Nome ou código" name="busca" type="search" defaultValue={search} placeholder="Buscar no catálogo" />
+            <FormSelect label="Categoria" name="categoria" defaultValue={category} options={[
+              { value: "", label: "Todas" }, ...categories.map(name => ({ value: name, label: name })),
+            ]} />
+            <FormSelect label="Foto" name="foto" defaultValue={photo} options={[
+              { value: "", label: "Todas" }, { value: "com", label: "Com foto" }, { value: "sem", label: "Sem foto" },
+            ]} />
+            <CatalogSortSelect value={sort.value} options={[...catalogOrderOptions]} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" variant="secondary"><Search className="size-4" aria-hidden /> Buscar</Button>
+            {(search || category || photo) && <Link href={clearFilters} className={adminAction}><X className="size-4" aria-hidden /> Limpar filtros</Link>}
+          </div>
         </form>
       )}
-      {!!categories.length && <p className="text-sm text-neutral-700">{total} {total === 1 ? "item encontrado" : "itens encontrados"}</p>}
+      {!!categories.length && <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-stone-700 tabular-nums">{total.toLocaleString("pt-BR")} {total === 1 ? "item encontrado" : "itens encontrados"}</p>
+        {(total > 0 || Boolean(search || category || photo)) && <CatalogBulkVisibility />}
+      </div>}
       {!products.length ? <Alert>{search || category || photo ? "Nenhum produto encontrado." : "Cadastre o primeiro produto para montar o catálogo."}</Alert> : (
-        <div className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
+        <div className={adminPanel}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead><tr className="border-b border-neutral-200">
+              <thead><tr className="border-b border-line bg-background text-stone-700">
                 <th scope="col" className="py-2 pr-3">Selecionar</th><th scope="col">Item</th><th scope="col" className="px-2">Preço</th><th scope="col" className="px-2">Promoção</th><th scope="col" className="px-2">Saldo online</th><th scope="col" className="px-2">Visibilidade</th>
               </tr></thead>
               <tbody className="divide-y divide-neutral-100">
                 {products.map(product => {
                   const view = publicProduct(product, now);
                   const promotion = promotionStatus(product, now);
-                  return <tr key={product.id}>
+                  return <tr key={product.id} className="hover:bg-brand/5 focus-within:bg-brand/5">
                     <td className="py-3"><input type="checkbox" name="product" form="catalog-discounts" value={product.id} aria-label={"Selecionar " + product.name} className="size-4 accent-brand" /></td>
                     <td className="py-2 pr-3">
                       <div className="flex min-w-48 items-center gap-3">
                         <ProductPhoto imageUrl={product.imageUrl} alt="" width={48} height={48} className="size-12 shrink-0 rounded-md border border-neutral-200 bg-white object-contain" />
                         <div>
-                          <Link href={"/admin/catalogo/" + product.id} className="font-bold underline">{product.name}</Link>
+                          <Link href={"/admin/catalogo/" + product.id} className={adminNameLink}>
+                            <span className="break-words">{product.name}</span><Pencil className="size-3.5 shrink-0 text-stone-500" aria-hidden />
+                          </Link>
                           <p className="text-xs text-neutral-600">{product.code} · {product.isKit ? "Kit" : product.category}</p>
                         </div>
                       </div>

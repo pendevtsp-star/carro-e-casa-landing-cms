@@ -5,6 +5,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AdminPage } from "@/components/admin/admin-page";
+import { adminAction } from "@/components/admin/admin-controls";
 import { DashboardChart } from "@/components/admin/dashboard-chart";
 import { InstitutionalEmailCard } from "@/components/admin/institutional-email-card";
 import { Button } from "@/components/ui/button";
@@ -61,14 +62,14 @@ function OrderQueue({ queue }: { queue: Awaited<ReturnType<typeof orderOverview>
           <h2 id="order-queue" className="flex items-center gap-2 text-base font-bold"><ListChecks className="size-4" aria-hidden />Fila de pedidos</h2>
           <p className="mt-1 text-sm text-stone-600">{number.format(total)} {total === 1 ? "pedido em andamento" : "pedidos em andamento"}</p>
         </div>
-        <Link href="/admin/pedidos" className="text-sm font-semibold underline underline-offset-4">Ver pedidos</Link>
+        <Link href="/admin/pedidos" className={adminAction}>Ver pedidos</Link>
       </div>
       <ul className="mt-5 grid gap-4">
         {stages.map(stage => (
           <li key={stage.state}>
             <Link href={"/admin/pedidos?estado=" + stage.state} className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2">
               <span className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                <span className="font-medium underline decoration-stone-300 underline-offset-4">{stage.label}</span>
+                <span className="font-semibold text-stone-800">{stage.label}</span>
                 <strong className="tabular-nums">{number.format(stage.count)}</strong>
               </span>
               <span className="block h-2 overflow-hidden rounded-full bg-stone-100" aria-hidden>
@@ -130,6 +131,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         <div className="flex flex-wrap gap-2">
           {catalogAllowed && <Button href="/admin/catalogo/novo"><Plus className="size-4" aria-hidden />Novo produto</Button>}
           {ordersAllowed && <Button href="/admin/pedidos" variant="dark" className="border border-white/25 hover:bg-white/10"><ShoppingBag className="size-4" aria-hidden />Ver pedidos</Button>}
+          {views && <Button href="/admin/metricas" variant="dark" className="border border-white/25 hover:bg-white/10"><ChartNoAxesCombined className="size-4" aria-hidden />Ver métricas</Button>}
           {!catalogAllowed && managesContent && <Button href="/admin/home"><Globe2 className="size-4" aria-hidden />Editar página inicial</Button>}
           {!catalogAllowed && !managesContent && managesMedia && <Button href="/admin/midia"><GalleryHorizontal className="size-4" aria-hidden />Abrir mídia</Button>}
         </div>
@@ -169,7 +171,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
                 <ul className="mt-3 divide-y divide-stone-100">
                   {contentCounts.map(({ label, count, href, icon: Icon }) => (
                     <li key={href}>
-                      <Link href={href} className="flex min-h-10 items-center gap-2 rounded-md text-sm hover:underline focus-visible:outline-2">
+                      <Link href={href} className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium hover:bg-brand/15 focus-visible:outline-2">
                         <Icon className="size-4 text-stone-600" aria-hidden /><span className="flex-1">{label}</span>
                         <strong className="tabular-nums">{number.format(count)}</strong>
                       </Link>

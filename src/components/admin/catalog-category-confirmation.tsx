@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
+import { Trash2 } from "lucide-react";
 import { deleteCatalogCategory } from "@/app/admin/catalog-actions";
+import { adminAction, adminDangerAction } from "@/components/admin/admin-controls";
 import { Button } from "@/components/ui/button";
 import type { CategoryRemoval } from "@/lib/catalog-categories";
 
@@ -16,12 +18,12 @@ export function CatalogCategoryConfirmation({ name, count }: { name: string; cou
   return (
     <>
       <button type="button" aria-haspopup="dialog" aria-label={"Excluir " + name}
-        className="text-red-800 underline" onClick={() => {
+        className={adminDangerAction} onClick={() => {
           setItemCount(count);
           setOperation("move");
           setError(null);
           dialog.current?.showModal();
-        }}>Excluir</button>
+        }}><Trash2 className="size-4" aria-hidden /> Excluir</button>
       <dialog ref={dialog} aria-labelledby={title} aria-describedby={title + "-descricao"}
         onCancel={event => { if (pending) event.preventDefault(); }}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-neutral-200 bg-white p-5 text-brand-dark shadow-xl backdrop:bg-brand-dark/45 sm:p-6">
@@ -58,7 +60,7 @@ export function CatalogCategoryConfirmation({ name, count }: { name: string; cou
           {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
-              className="min-h-11 rounded-md px-4 text-sm font-semibold underline hover:bg-neutral-100 disabled:opacity-60">
+              className={adminAction}>
               Cancelar
             </button>
             <Button type="submit" variant="secondary" disabled={pending}

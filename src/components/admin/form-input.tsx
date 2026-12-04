@@ -1,5 +1,7 @@
 import { cn } from "@/lib/utils";
 
+const field = "w-full min-w-0 rounded-lg border border-brand-dark/15 bg-white px-3 text-sm text-brand-dark focus:border-brand-dark/60 focus:outline-none focus:ring-2 focus:ring-brand/60";
+
 type BaseProps = {
   label: string;
   name: string;
@@ -23,7 +25,7 @@ export function FormInput({
   maxLength,
 }: BaseProps & { type?: string; list?: string; maxLength?: number }) {
   return (
-    <label className={cn("grid content-start gap-2 self-start", className)}>
+    <label className={cn("grid min-w-0 content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <input
         name={name}
@@ -33,9 +35,9 @@ export function FormInput({
         defaultValue={defaultValue ?? ""}
         placeholder={placeholder}
         required={required}
-        className="h-11 rounded-md border border-brand-dark/12 bg-white px-3 text-sm text-brand-dark shadow-sm transition placeholder:text-brand-dark/35 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+        className={cn(field, "h-11 placeholder:text-stone-500")}
       />
-      {help ? <span className="text-xs leading-5 text-brand-dark/55">{help}</span> : null}
+      {help ? <span className="text-xs leading-5 text-stone-600">{help}</span> : null}
     </label>
   );
 }
@@ -51,7 +53,7 @@ export function FormTextarea({
   rows = 5,
 }: BaseProps & { rows?: number }) {
   return (
-    <label className={cn("grid content-start gap-2 self-start", className)}>
+    <label className={cn("grid min-w-0 content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <textarea
         name={name}
@@ -59,9 +61,9 @@ export function FormTextarea({
         placeholder={placeholder}
         required={required}
         rows={rows}
-        className="rounded-md border border-brand-dark/12 bg-white px-3 py-3 text-sm leading-6 text-brand-dark shadow-sm transition placeholder:text-brand-dark/35 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+        className={cn(field, "py-3 leading-6 placeholder:text-stone-500")}
       />
-      {help ? <span className="text-xs leading-5 text-brand-dark/55">{help}</span> : null}
+      {help ? <span className="text-xs leading-5 text-stone-600">{help}</span> : null}
     </label>
   );
 }
@@ -78,16 +80,16 @@ export function FormCheckbox({
   help?: string;
 }) {
   return (
-    <label className="flex items-start gap-3 rounded-md border border-brand-dark/10 bg-white px-3 py-3">
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-white px-3 py-3 hover:border-brand-dark/25 has-checked:border-brand/70 has-checked:bg-brand/10">
       <input
         name={name}
         type="checkbox"
         defaultChecked={defaultChecked}
-        className="mt-1 size-4 accent-brand"
+        className="mt-0.5 size-4 shrink-0 accent-brand-dark"
       />
       <span>
         <span className="block text-sm font-semibold text-brand-dark">{label}</span>
-        {help ? <span className="text-xs leading-5 text-brand-dark/55">{help}</span> : null}
+        {help ? <span className="text-xs leading-5 text-stone-600">{help}</span> : null}
       </span>
     </label>
   );
@@ -109,16 +111,16 @@ export function FormFile({
   className?: string;
 }) {
   return (
-    <label className={cn("grid content-start gap-2 self-start", className)}>
+    <label className={cn("grid min-w-0 content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <input
         name={name}
         type="file"
         accept={accept}
         multiple={multiple}
-        className="h-11 w-full min-w-0 rounded-md border border-brand-dark/12 bg-white pr-2 text-sm text-brand-dark shadow-sm transition file:mr-3 file:h-full file:border-0 file:bg-brand/20 file:px-3 file:text-sm file:font-semibold file:text-brand-dark focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+        className={cn(field, "h-11 py-0 pr-2 pl-0 file:mr-3 file:h-full file:border-0 file:bg-brand/20 file:px-3 file:text-sm file:font-semibold file:text-brand-dark")}
       />
-      {help ? <span className="text-xs leading-5 text-brand-dark/55">{help}</span> : null}
+      {help ? <span className="text-xs leading-5 text-stone-600">{help}</span> : null}
     </label>
   );
 }
@@ -133,13 +135,13 @@ export function FormSelect({
   options,
 }: BaseProps & { options: Array<{ label: string; value: string }> }) {
   return (
-    <label className={cn("grid content-start gap-2 self-start", className)}>
+    <label className={cn("grid min-w-0 content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
       <select
         name={name}
         defaultValue={defaultValue ?? ""}
         required={required}
-        className="h-11 rounded-md border border-brand-dark/12 bg-white px-3 text-sm text-brand-dark shadow-sm transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+        className={cn(field, "h-11")}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -147,7 +149,7 @@ export function FormSelect({
           </option>
         ))}
       </select>
-      {help ? <span className="text-xs leading-5 text-brand-dark/55">{help}</span> : null}
+      {help ? <span className="text-xs leading-5 text-stone-600">{help}</span> : null}
     </label>
   );
 }

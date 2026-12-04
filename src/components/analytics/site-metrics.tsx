@@ -21,6 +21,12 @@ const trackedSections: Record<string, string> = {
   contato: "Contato",
 };
 
+const catalogButtonMetrics = new Map<string, MetricPayload>([
+  ["cart", { eventName: "click_cart", eventCategory: "navigation", eventLabel: "Abrir carrinho" }],
+  ["add-item", { eventName: "click_add_to_cart", eventCategory: "navigation", eventLabel: "Adicionar ao carrinho" }],
+  ["review-order", { eventName: "click_review_order", eventCategory: "navigation", eventLabel: "Revisar pedido" }],
+]);
+
 function generateId() {
   const webCrypto = globalThis.crypto;
 
@@ -176,6 +182,12 @@ function classifyLink(link: HTMLAnchorElement): MetricPayload | null {
         targetUrl: `${url.pathname}${url.hash}`,
       };
     }
+
+    if (url.origin === window.location.origin && path !== "/loja/recuperar" && (path === "/loja" || /^\/loja\/[^/]+$/.test(path))) {
+      if (path === "/loja" && url.searchParams.has("pagina")) return null;
+      const eventName = path === "/loja" ? "click_store" : path === "/loja/carrinho" ? "click_cart" : "click_product";
+      return { eventName, eventCategory: "navigation", eventLabel: label || path, targetUrl: path };
+    }
   } catch {
     return null;
   }
@@ -199,10 +211,7 @@ function sendMetric(metric: MetricPayload) {
   };
 
   const body = JSON.stringify(payload);
-  if (navigator.sendBeacon) {
-    navigator.sendBeacon("/api/metrics", new Blob([body], { type: "application/json" }));
-    return;
-  }
+  if (navigator.sendBeacon?.("/api/metrics", new Blob([body], { type: "application/json" }))) return;
 
   void fetch("/api/metrics", {
     method: "POST",
@@ -230,6 +239,12 @@ export function SiteMetrics() {
 
     function handleClick(event: MouseEvent) {
       if (!(event.target instanceof Element)) return;
+      const button = event.target.closest<HTMLButtonElement>("button[data-metric-click]");
+      const buttonMetric = button && !button.disabled ? catalogButtonMetrics.get(button.dataset.metricClick ?? "") : null;
+      if (buttonMetric) {
+        sendMetric(buttonMetric);
+        return;
+      }
       const link = event.target.closest<HTMLAnchorElement>("a[href]");
       if (!link) return;
 

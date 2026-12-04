@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageCircle } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { buildWhatsappUrl, cn } from "@/lib/utils";
@@ -14,17 +15,21 @@ export function FloatingWhatsapp({
   whatsappNumber,
   whatsappMessage,
 }: FloatingWhatsappProps) {
+  const isCheckout = usePathname() === "/loja/carrinho";
   const [visible, setVisible] = useState(false);
   const whatsappUrl = buildWhatsappUrl(whatsappNumber, whatsappMessage);
 
   useEffect(() => {
+    if (isCheckout) return;
     const handleScroll = () => {
       setVisible(window.scrollY > 200);
     };
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [isCheckout]);
+
+  if (isCheckout) return null;
 
   return (
     <div

@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Pencil, Plus, TicketPercent } from "lucide-react";
 import { saveCatalogCoupon } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
+import { adminAction, adminPanel } from "@/components/admin/admin-controls";
 import { Alert } from "@/components/admin/alert";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
@@ -17,7 +19,12 @@ const kinds = [
   { value: "FIXED", label: "Valor fixo (R$)" },
 ];
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 2 });
-const statusLabels = { valid: "Ativo", scheduled: "Agendado", expired: "Vencido" };
+const statuses = {
+  valid: { label: "Ativo", style: "bg-emerald-100 text-emerald-950" },
+  scheduled: { label: "Agendado", style: "bg-sky-100 text-sky-950" },
+  expired: { label: "Vencido", style: "bg-amber-100 text-amber-950" },
+  inactive: { label: "Inativo", style: "bg-stone-100 text-stone-800" },
+};
 
 export default async function CouponsPage({ searchParams }: {
   searchParams: Promise<{ editar?: string; saved?: string; erro?: string }>;
@@ -32,14 +39,16 @@ export default async function CouponsPage({ searchParams }: {
   const editing = isCouponCode(code) ? coupons.find(coupon => coupon.code === code) : undefined;
 
   return (
-    <AdminPage title="Cupons" description="Cadastre códigos de desconto para usar no checkout." saved={query.saved === "1"}>
-      <Link href="/admin/catalogo" className="w-fit text-sm font-bold underline">Voltar ao catálogo</Link>
+    <AdminPage title="Cupons" description="Gerencie os códigos de desconto, a validade e as condições de uso." saved={query.saved === "1"} actions={
+      <Button href={path + "#editar-cupom"}><Plus className="size-4" aria-hidden /> Novo cupom</Button>
+    }>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       {query.editar && !editing && !query.erro && <Alert tone="warning">Cupom não encontrado.</Alert>}
-      <section id="editar-cupom" className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
+      <section id="editar-cupom" className={adminPanel + " scroll-mt-24"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">{editing ? "Editar cupom " + editing.code : "Novo cupom"}</h2>
-          {editing && <Link href={path + "#editar-cupom"} className="text-sm font-semibold underline">Novo cupom</Link>}
+          <h2 className="flex items-center gap-2 text-lg font-bold"><TicketPercent className="size-5 shrink-0 text-amber-800" aria-hidden />
+            {editing ? "Editar cupom " + editing.code : "Novo cupom"}
+          </h2>
         </div>
         <form action={saveCatalogCoupon} className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {editing ? <input type="hidden" name="currentCode" value={editing.code} />
@@ -60,12 +69,12 @@ export default async function CouponsPage({ searchParams }: {
         </form>
         <p className="text-sm text-neutral-700">A compra mínima e o desconto do cupom usam o valor dos produtos após promoções e descontos por pagamento, antes do frete. A validade segue o horário da loja.</p>
       </section>
-      <section aria-labelledby="cupons-cadastrados" className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
+      <section aria-labelledby="cupons-cadastrados" className={adminPanel}>
         <h2 id="cupons-cadastrados" className="text-lg font-bold">Cupons cadastrados</h2>
         {!coupons.length ? <p className="text-sm text-neutral-700">Nenhum cupom cadastrado.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-80 text-left text-sm">
-              <thead className="border-b border-neutral-200"><tr>
+            <table className="w-full min-w-96 text-left text-sm">
+              <thead className="border-b border-line bg-background text-stone-700"><tr>
                 <th scope="col" className="p-2">Código</th>
                 <th scope="col" className="p-2">Desconto</th>
                 <th scope="col" className="p-2">Regras</th>
@@ -73,10 +82,11 @@ export default async function CouponsPage({ searchParams }: {
                 <th scope="col" className="p-2">Ações</th>
               </tr></thead>
               <tbody className="divide-y divide-neutral-100">
-                {coupons.map(coupon => (
-                  <tr key={coupon.code}>
-                    <td className="p-2 font-bold">{coupon.code}</td>
-                    <td className="whitespace-nowrap p-2">{coupon.kind === "FIXED" ? money(coupon.amount) : percent.format(coupon.amount / 10_000)}</td>
+                {coupons.map(coupon => {
+                  const status = statuses[coupon.active ? couponValidity(coupon, now) : "inactive"];
+                  return <tr key={coupon.code} className="hover:bg-brand/5">
+                    <td className="p-2"><code className="rounded-md bg-brand/15 px-2 py-1 text-xs font-bold">{coupon.code}</code></td>
+                    <td className="whitespace-nowrap p-2 font-semibold tabular-nums">{coupon.kind === "FIXED" ? money(coupon.amount) : percent.format(coupon.amount / 10_000)}</td>
                     <td className="p-2 text-neutral-700">
                       {coupon.validFrom && <p>De {promotionDateLabel(coupon.validFrom)}</p>}
                       {coupon.validUntil && <p>Até {promotionDateLabel(coupon.validUntil)}</p>}
@@ -84,11 +94,11 @@ export default async function CouponsPage({ searchParams }: {
                       {coupon.oncePerCustomer && <p>Um uso por cliente</p>}
                       {!coupon.validFrom && !coupon.validUntil && !coupon.minimumAmount && !coupon.oncePerCustomer && "—"}
                     </td>
-                    <td className="p-2">{coupon.active ? statusLabels[couponValidity(coupon, now)] : "Inativo"}</td>
+                    <td className="p-2"><span className={"whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold " + status.style}>{status.label}</span></td>
                     <td className="p-2"><Link href={path + "?editar=" + encodeURIComponent(coupon.code) + "#editar-cupom"}
-                      aria-label={"Editar cupom " + coupon.code} className="font-semibold underline">Editar</Link></td>
-                  </tr>
-                ))}
+                      aria-label={"Editar cupom " + coupon.code} className={adminAction}><Pencil className="size-4" aria-hidden /> Editar</Link></td>
+                  </tr>;
+                })}
               </tbody>
             </table>
           </div>

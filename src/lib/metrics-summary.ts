@@ -83,6 +83,8 @@ export function formatMetricPageLabel(pagePath: string | null | undefined) {
   const normalized = normalizeMetricPagePath(pagePath);
 
   if (normalized === "/") return "Página inicial";
+  if (normalized === "/loja") return "Loja online";
+  if (normalized === "/loja/carrinho") return "Carrinho da loja";
   if (normalized === "/empresas") return "Empresas";
   if (normalized === "/faq") return "FAQ";
   if (normalized === "/privacidade") return "Privacidade";

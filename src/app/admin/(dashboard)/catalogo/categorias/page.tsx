@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { ArrowUpRight, Folder, Lock, Plus, SlidersHorizontal } from "lucide-react";
 import { saveCatalogCategory } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
+import { adminAction, adminNameLink, adminPanel } from "@/components/admin/admin-controls";
 import { Alert } from "@/components/admin/alert";
 import { CatalogCategoryConfirmation } from "@/components/admin/catalog-category-confirmation";
 import { CatalogCategoryEditor } from "@/components/admin/catalog-category-editor";
@@ -26,37 +28,41 @@ export default async function CatalogCategoriesPage({ searchParams }: {
   }
 
   return (
-    <AdminPage title="Categorias do catálogo" saved={query.saved === "1"}>
-      <div className="flex flex-wrap items-center gap-4">
-        <Link href={catalog} className="text-sm font-bold underline">Voltar ao catálogo</Link>
-        <Button href={catalog + "/regras"} variant="secondary">Regras de desconto</Button>
-      </div>
+    <AdminPage title="Categorias da loja" description="Organize o catálogo e veja quantos itens estão visíveis em cada categoria." saved={query.saved === "1"}>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       <form action={saveCatalogCategory}
-        className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
+        className={adminPanel}>
         <h2 className="text-lg font-bold">Nova categoria</h2>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-44 flex-1">
             <FormInput label="Nome da categoria" name="name" maxLength={60} required />
           </div>
-          <Button type="submit">Criar categoria</Button>
+          <Button type="submit"><Plus className="size-4" aria-hidden /> Criar categoria</Button>
         </div>
       </form>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {[...categories].map(([name, count]) => (
-          <li key={name} className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-white p-4">
-            <div>
-              <Link href={{ pathname: catalog, query: { categoria: name } }} className="break-words font-bold underline">{name}</Link>
-              <p className="mt-1 text-sm text-neutral-700">{count.total} no cadastro · {count.published} no catálogo público</p>
+          <li key={name} className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-white p-4 shadow-sm">
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/20"><Folder className="size-5" aria-hidden /></span>
+              <div className="min-w-0">
+                <h2><Link href={{ pathname: catalog, query: { categoria: name } }} className={adminNameLink}>
+                  <span className="break-words">{name}</span><ArrowUpRight className="size-3.5 shrink-0 text-stone-500" aria-hidden />
+                </Link></h2>
+                <p className="mt-1 flex flex-wrap gap-1.5 text-xs font-medium tabular-nums">
+                  <span className="rounded-full bg-stone-100 px-2 py-1 text-stone-800">{count.total.toLocaleString("pt-BR")} {count.total === 1 ? "cadastrado" : "cadastrados"}</span>
+                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-900">{count.published.toLocaleString("pt-BR")} {count.published === 1 ? "visível" : "visíveis"}</span>
+                </p>
+              </div>
             </div>
-            {name === uncategorized && <p className="text-sm text-neutral-700">Categoria fixa para itens sem classificação.</p>}
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
+            {name === uncategorized && <p className="flex items-center gap-2 text-sm text-stone-700"><Lock className="size-4 shrink-0" aria-hidden /> Categoria fixa para itens sem classificação.</p>}
+            <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-3">
+              <Link className={adminAction} aria-label={"Regras de " + name}
+                href={{ pathname: catalog + "/regras", query: { categoria: name }, hash: "regras-categoria" }}><SlidersHorizontal className="size-4" aria-hidden /> Regras</Link>
               {name !== uncategorized && <>
                 <CatalogCategoryEditor name={name} />
                 <CatalogCategoryConfirmation name={name} count={count.total} />
               </>}
-              <Link className="underline" aria-label={"Regras de " + name}
-                href={{ pathname: catalog + "/regras", query: { categoria: name }, hash: "regras-categoria" }}>Regras</Link>
             </div>
           </li>
         ))}

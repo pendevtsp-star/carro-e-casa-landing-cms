@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { removeCatalogPromotionAction } from "@/app/admin/catalog-actions";
+import { adminAction, adminDangerAction } from "@/components/admin/admin-controls";
 import type { PromotionRemoval, PromotionSnapshot } from "@/lib/catalog-promotions";
 
 const actions = {
@@ -28,7 +29,7 @@ export function CatalogPromotionConfirmation({ id, name, operation, snapshot, on
   return (
     <>
       <button type="button" aria-haspopup="dialog" aria-label={label + " de " + name}
-        className="w-fit min-h-7 whitespace-nowrap rounded px-2 text-xs font-semibold text-red-800 underline focus-visible:outline-2 focus-visible:outline-brand"
+        className={adminDangerAction}
         onClick={() => {
           setIntent({ operation, snapshot });
           setError(null);
@@ -45,7 +46,7 @@ export function CatalogPromotionConfirmation({ id, name, operation, snapshot, on
         {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
-            className="rounded-md px-4 py-3 text-sm font-semibold underline hover:bg-neutral-100 disabled:opacity-60">Voltar</button>
+            className={adminAction}>Voltar</button>
           <button type="button" disabled={pending}
             className="rounded-md bg-red-700 px-4 py-3 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60"
             onClick={() => start(async () => {

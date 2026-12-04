@@ -4,6 +4,7 @@
 import { MapPin } from "lucide-react";
 import { useState } from "react";
 import { saveCatalogZone } from "@/app/admin/catalog-actions";
+import { adminAction } from "@/components/admin/admin-controls";
 import { CepField } from "@/components/catalog/cep-field";
 import { CurrencyInput } from "@/components/catalog/currency-input";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ export function DeliveryZoneForm({ zone }: { zone?: DeliveryZone }) {
   return (
     <form action={saveCatalogZone} className="grid gap-4">
       {zone && <input type="hidden" name="id" value={zone.id} />}
-      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+      <div className="rounded-lg border border-line bg-background p-3">
         <div className="max-w-sm">
           <CepField value={cep} onChange={setCep} onAddress={({ city, district, state }) => setRegion({ city, district, state })}
             onLookup={setLoading} label="CEP de referência" hint="Use um CEP do bairro para preencher a região, ou informe os dados manualmente." />
@@ -48,7 +49,7 @@ export function DeliveryZoneForm({ zone }: { zone?: DeliveryZone }) {
         <Button type="submit" variant={zone ? "secondary" : "primary"} disabled={loading || !hasRegion}>
           {zone ? "Salvar região" : "Adicionar região"}
         </Button>
-        {hasRegion && <a className="inline-flex items-center gap-1.5 text-sm font-semibold underline"
+        {hasRegion && <a className={adminAction}
           href={regionMapUrl(region)} target="_blank" rel="noopener noreferrer">
           <MapPin size={16} aria-hidden /> Ver região no mapa
         </a>}

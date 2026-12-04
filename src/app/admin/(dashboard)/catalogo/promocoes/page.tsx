@@ -1,7 +1,9 @@
 
 import Link from "next/link";
+import { ArrowUpRight, Pencil, Plus, Search } from "lucide-react";
 import { saveMonthlyHighlightsAction, savePromotionAction } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
+import { adminNameLink, adminPanel } from "@/components/admin/admin-controls";
 import { CatalogPromotionConfirmation } from "@/components/admin/catalog-promotion-confirmation";
 import { CatalogPromotionDialog } from "@/components/admin/catalog-promotion-dialog";
 import { Alert } from "@/components/admin/alert";
@@ -43,18 +45,15 @@ export default async function PromotionsPage({ searchParams }: {
   const names = new Map(products.map(product => [product.id, product.name]));
 
   return (
-    <AdminPage title="Promoções" description="Acompanhe as ofertas dos produtos e kits e ajuste a vitrine do catálogo." saved={params.saved === "1"}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" href="/admin/catalogo">Catálogo geral</Button>
-        <Button variant="secondary" href="/admin/catalogo/novo">Cadastrar produto ou kit</Button>
-        {settings.enabled && <Link className="text-sm font-semibold underline" href="/loja?promocao=1">Ver promoções na loja</Link>}
-      </div>
+    <AdminPage title="Promoções" description="Acompanhe as ofertas dos produtos e kits e ajuste a vitrine do catálogo." saved={params.saved === "1"} actions={<>
+      {products.length > 0 && <Button href={pagePath + "#editar-promocao"}><Plus className="size-4" aria-hidden /> Nova promoção</Button>}
+      {settings.enabled && <Button variant="secondary" href="/loja?promocao=1">Ver ofertas na loja <ArrowUpRight className="size-4" aria-hidden /></Button>}
+    </>}>
       {params.erro && <Alert tone="warning">{params.erro}</Alert>}
       {products.length > 0 && (
-        <section id="editar-promocao" className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
+        <section id="editar-promocao" className={adminPanel + " scroll-mt-24"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xl font-bold">{edit ? (edit.promotionPrice === null ? "Criar promoção" : "Editar promoção") : "Adicionar promoção"}</h2>
-            {edit && <Link href={pagePath + "#editar-promocao"} className="text-sm font-semibold underline">Nova promoção</Link>}
           </div>
           <form key={edit ? edit.id + ":" + edit.promotionPrice : "new"} action={savePromotionAction} className="grid items-start gap-4">
             {edit ? <>
@@ -80,25 +79,25 @@ export default async function PromotionsPage({ searchParams }: {
           )}
         </section>
       )}
-      <section className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
+      <section className={adminPanel}>
         <h2 className="text-xl font-bold">Situação das promoções</h2>
         <form action={pagePath} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <FormInput label="Nome ou código" name="busca" defaultValue={search} />
           <FormSelect label="Situação" name="status" defaultValue={status ?? ""} options={filters} />
-          <Button variant="secondary" type="submit">Filtrar</Button>
+          <Button variant="secondary" type="submit"><Search className="size-4" aria-hidden /> Filtrar</Button>
         </form>
         {rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-neutral-200">
+              <thead className="border-b border-line bg-background text-stone-700">
                 <tr><th scope="col" className="py-2 pr-4">Produto ou kit</th><th scope="col" className="px-2">Situação</th>
                   <th scope="col" className="px-2">Preços</th><th scope="col" className="px-2">Período</th><th scope="col" className="px-2">Ações</th></tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {rows.map(item => (
-                  <tr key={item.id}>
+                  <tr key={item.id} className="hover:bg-brand/5">
                     <td className="py-3 pr-4">
-                      <Link href={"/admin/catalogo/" + item.id} className="font-bold underline">{item.name}</Link>
+                      <Link href={"/admin/catalogo/" + item.id} className={adminNameLink}>{item.name}<Pencil className="size-3.5 shrink-0 text-stone-500" aria-hidden /></Link>
                       <p className="text-xs text-neutral-600">{item.code}{item.active ? "" : " · Oculto no catálogo"}</p>
                     </td>
                     <td className="px-2"><PromotionBadge status={item.status} /></td>

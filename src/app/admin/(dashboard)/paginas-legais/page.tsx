@@ -1,8 +1,7 @@
 import { updateLegalPage } from "@/app/admin/actions";
-import { AdminPage } from "@/components/admin/admin-page";
+import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
 import { FormInput, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { requireCapability } from "@/lib/admin-auth";
 import { getLegalPage } from "@/lib/content";
 
@@ -16,7 +15,7 @@ function LegalForm({
   page: Awaited<ReturnType<typeof getLegalPage>>;
 }) {
   return (
-    <form action={updateLegalPage} className="grid gap-4 rounded-lg border border-brand-dark/10 bg-white p-5">
+    <form action={updateLegalPage} className="grid gap-4">
       <input type="hidden" name="slug" value={page.slug} />
       <FormInput label="Título" name="title" defaultValue={page.title} required />
       <FormTextarea label="Conteúdo" name="content" defaultValue={page.content} rows={9} required />
@@ -42,12 +41,12 @@ export default async function PaginasLegaisPage({ searchParams }: PageProps) {
       saved={params.saved === "1"}
     >
       <div className="grid gap-6">
-        <Card className="p-5">
+        <AdminRecord title={termos.title}>
           <LegalForm page={termos} />
-        </Card>
-        <Card className="p-5">
+        </AdminRecord>
+        <AdminRecord title={privacidade.title}>
           <LegalForm page={privacidade} />
-        </Card>
+        </AdminRecord>
       </div>
     </AdminPage>
   );
