@@ -1,26 +1,14 @@
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
 import { auth } from "@/auth";
 import { can, type AdminCapability } from "@/lib/admin-permissions";
 import { prisma } from "@/lib/prisma";
 
-export async function requireAdmin() {
+export const getActiveAdminUser = cache(async () => {
   const session = await auth();
-
-  if (!session?.user?.email) {
-    redirect("/admin/login");
-  }
-
-  return session;
-}
-
-export async function getCurrentAdminUser() {
-  const session = await requireAdmin();
-  const email = session.user?.email;
-
-  if (!email) {
-    redirect("/admin/login");
-  }
+  const email = session?.user?.email;
+  if (!email) return null;
 
   const user = await prisma.adminUser.findUnique({
     where: { email },
@@ -31,13 +19,19 @@ export async function getCurrentAdminUser() {
       role: true,
       institutionalEmail: true,
       isActive: true,
+      passwordVersion: true,
     },
   });
 
-  if (!user?.isActive) {
-    redirect("/admin/login");
-  }
+  if (!user?.isActive || user.id !== session.user?.id ||
+      user.passwordVersion !== (session.user.passwordVersion ?? 0)) return null;
 
+  return user;
+});
+
+export async function getCurrentAdminUser() {
+  const user = await getActiveAdminUser();
+  if (!user) redirect("/admin/login");
   return user;
 }
 

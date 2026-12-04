@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 const googleAdsId = "AW-16842267245";
@@ -30,6 +31,12 @@ function trackWhatsappConversion() {
 }
 
 export function GoogleAdsTracking() {
+  const pathname = usePathname();
+  if (!pathname || pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+  return <PublicGoogleAdsTracking />;
+}
+
+function PublicGoogleAdsTracking() {
   useEffect(() => {
     function handleClick(event: MouseEvent) {
       if (!(event.target instanceof Element)) return;

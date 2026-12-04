@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { getActiveAdminUser } from "@/lib/admin-auth";
 import { exchangeCodeForTokens, saveGoogleConnection } from "@/lib/google-business";
 
 function adminReviewsUrl(params?: Record<string, string>) {
@@ -15,6 +16,10 @@ function adminReviewsUrl(params?: Record<string, string>) {
 }
 
 export async function GET(request: Request) {
+  if (!await getActiveAdminUser()) {
+    return NextResponse.redirect(new URL("/admin/login", adminReviewsUrl()));
+  }
+
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");

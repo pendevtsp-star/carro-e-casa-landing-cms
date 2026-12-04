@@ -1,6 +1,7 @@
 import { deleteAdminUser, saveAdminUser } from "@/app/admin/actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
+import { PasswordResetLink } from "@/components/admin/password-reset-link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireCapability } from "@/lib/admin-auth";
@@ -14,6 +15,7 @@ type PageProps = {
 async function getUsers() {
   return prisma.adminUser.findMany({
     orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, email: true, institutionalEmail: true, role: true, isActive: true },
   });
 }
 
@@ -82,6 +84,7 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
         {users.map((user) => (
           <Card key={user.id} className="grid gap-4 p-5">
             <UserForm user={user} />
+            {user.isActive && <PasswordResetLink userId={user.id} />}
             <form action={deleteAdminUser}>
               <input type="hidden" name="id" value={user.id} />
               <button type="submit" className="text-sm font-semibold text-red-700">

@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { signIn, signOut } from "@/auth";
 import { requireCapability } from "@/lib/admin-auth";
+import { issueAdminPasswordReset, redeemAdminPasswordReset } from "@/lib/admin-password-reset";
 import { adminRoles } from "@/lib/admin-permissions";
 import {
   fetchBusinessProfileReviews,
@@ -106,6 +107,17 @@ export async function loginAction(
 
 export async function logoutAction() {
   await signOut({ redirectTo: "/admin/login" });
+}
+
+export async function createAdminPasswordResetLink(userId: string) {
+  await requireCapability("manageUsers");
+  const id = z.string().min(1).max(64).parse(userId);
+  return issueAdminPasswordReset(id);
+}
+
+export async function resetAdminPassword(_: ActionState, formData: FormData): Promise<ActionState> {
+  const message = await redeemAdminPasswordReset(formData.get("token"), formData.get("password"), formData.get("confirmation"));
+  return { ok: message === null, message: message ?? "Senha redefinida. Entre com a sua nova senha." };
 }
 
 export async function updateSiteSettings(formData: FormData) {
@@ -774,7 +786,8 @@ export async function saveAdminUser(formData: FormData) {
       where: { id },
       data: {
         ...data,
-        ...(password ? { passwordHash: await hash(password, 12) } : {}),
+        ...(password ? { passwordHash: await hash(password, 12), passwordVersion: { increment: 1 } } : {}),
+        ...(password || !data.isActive ? { passwordResetHash: null, passwordResetUntil: null } : {}),
       },
     });
   } else {

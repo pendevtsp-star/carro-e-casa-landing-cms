@@ -5,6 +5,7 @@ declare module "next-auth" {
     id?: string;
     role?: string;
     institutionalEmail?: string | null;
+    passwordVersion?: number;
   }
 
   interface Session {
@@ -15,6 +16,7 @@ declare module "next-auth" {
       image?: string | null;
       role?: string;
       institutionalEmail?: string | null;
+      passwordVersion?: number;
     };
   }
 }
@@ -23,5 +25,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     role?: string;
     institutionalEmail?: string | null;
+    passwordVersion?: number;
   }
 }

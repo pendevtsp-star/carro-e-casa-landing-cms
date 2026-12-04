@@ -3,13 +3,13 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
+import { getActiveAdminUser } from "@/lib/admin-auth";
 import { buildGoogleOAuthUrl } from "@/lib/google-business";
 
 export async function GET() {
-  const session = await auth();
+  const user = await getActiveAdminUser();
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://lojacarroecasa.com.br";
-  if (!session?.user?.email) {
+  if (!user) {
     return NextResponse.redirect(new URL("/admin/login", baseUrl));
   }
 

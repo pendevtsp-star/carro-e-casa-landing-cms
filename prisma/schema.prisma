@@ -12,6 +12,9 @@ model AdminUser {
   name               String
   email              String   @unique
   passwordHash       String
+  passwordVersion    Int      @default(0)
+  passwordResetHash  String?  @unique
+  passwordResetUntil DateTime?
   role               String   @default("admin")
   institutionalEmail String?
   isActive           Boolean  @default(true)

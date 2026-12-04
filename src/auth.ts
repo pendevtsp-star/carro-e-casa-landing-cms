@@ -70,6 +70,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           email: user.email,
           role: user.role,
           institutionalEmail: user.institutionalEmail,
+          passwordVersion: user.passwordVersion,
         };
       },
     }),
@@ -78,6 +79,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     jwt({ token, user }) {
       if (user) {
         token.role = "role" in user ? user.role : "admin";
+        token.passwordVersion = user.passwordVersion ?? 0;
         token.institutionalEmail =
           "institutionalEmail" in user ? user.institutionalEmail : null;
       }
@@ -87,6 +89,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (session.user) {
         session.user.id = String(token.sub || "");
         session.user.role = String(token.role || "admin");
+        session.user.passwordVersion = typeof token.passwordVersion === "number" ? token.passwordVersion : 0;
         session.user.institutionalEmail =
           typeof token.institutionalEmail === "string"
             ? token.institutionalEmail
