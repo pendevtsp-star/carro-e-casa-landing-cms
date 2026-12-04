@@ -16,9 +16,6 @@ type HeaderProps = {
   whatsappMessage: string;
   instagramUrl: string;
   catalogVisible: boolean;
-  appAccessEnabled: boolean;
-  appAccessUrl: string;
-  appAccessLabel: string;
 };
 
 const navItems = [
@@ -39,9 +36,6 @@ export function Header({
   whatsappMessage,
   instagramUrl,
   catalogVisible,
-  appAccessEnabled,
-  appAccessUrl,
-  appAccessLabel,
 }: HeaderProps) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -119,11 +113,6 @@ export function Header({
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          {appAccessEnabled ? (
-            <Button href={appAccessUrl} variant="secondary" className="h-10 px-4">
-              {appAccessLabel}
-            </Button>
-          ) : null}
           <Link
             href={instagramUrl}
             target="_blank"
@@ -168,11 +157,6 @@ export function Header({
                 {label}
               </Link>
             ))}
-            {appAccessEnabled ? (
-              <Button href={appAccessUrl} variant="secondary" className="mt-2">
-                {appAccessLabel}
-              </Button>
-            ) : null}
             <Button href={whatsappUrl} className="mt-2" target="_blank">
               <MessageCircle aria-hidden className="size-4" />
               Falar no WhatsApp

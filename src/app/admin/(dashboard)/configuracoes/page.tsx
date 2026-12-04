@@ -1,6 +1,6 @@
 import { updateSiteSettings } from "@/app/admin/actions";
 import { AdminPage } from "@/components/admin/admin-page";
-import { FormCheckbox, FormInput, FormTextarea } from "@/components/admin/form-input";
+import { FormInput, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireCapability } from "@/lib/admin-auth";
@@ -17,7 +17,7 @@ export default async function ConfiguracoesPage({ searchParams }: PageProps) {
   return (
     <AdminPage
       title="Configurações"
-      description="Dados da loja, identidade visual, contato e botão opcional para o futuro sistema."
+      description="Dados da loja, identidade visual e contato."
       saved={params.saved === "1"}
     >
       <form action={updateSiteSettings} className="grid gap-6">
@@ -45,17 +45,6 @@ export default async function ConfiguracoesPage({ searchParams }: PageProps) {
           <FormInput label="Cor principal" name="primaryColor" defaultValue={settings.primaryColor} type="color" required />
           <FormInput label="Cor secundária" name="secondaryColor" defaultValue={settings.secondaryColor} type="color" required />
           <FormInput label="Cor de fundo" name="backgroundColor" defaultValue={settings.backgroundColor} type="color" required />
-        </Card>
-
-        <Card className="grid gap-4 p-5 md:grid-cols-2">
-          <FormCheckbox
-            label="Mostrar botão Acessar sistema"
-            name="appAccessEnabled"
-            defaultChecked={settings.appAccessEnabled}
-            help="Deixe desativado enquanto o SaaS não estiver pronto."
-          />
-          <FormInput label="Texto do botão" name="appAccessLabel" defaultValue={settings.appAccessLabel} required />
-          <FormInput className="md:col-span-2" label="Link de acesso ao sistema" name="appAccessUrl" defaultValue={settings.appAccessUrl} required />
         </Card>
 
         <Button type="submit" className="w-fit">Salvar configurações</Button>

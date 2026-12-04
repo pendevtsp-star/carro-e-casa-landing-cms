@@ -16,9 +16,6 @@ export async function PublicShell({ children }: { children: React.ReactNode }) {
         whatsappNumber={settings.whatsappNumber}
         whatsappMessage={settings.whatsappMessage}
         instagramUrl={settings.instagramUrl}
-        appAccessEnabled={settings.appAccessEnabled}
-        appAccessUrl={settings.appAccessUrl}
-        appAccessLabel={settings.appAccessLabel}
       />
       {children}
       <Footer
@@ -28,9 +25,6 @@ export async function PublicShell({ children }: { children: React.ReactNode }) {
         whatsappNumber={settings.whatsappNumber}
         whatsappMessage={settings.whatsappMessage}
         instagramUrl={settings.instagramUrl}
-        appAccessEnabled={settings.appAccessEnabled}
-        appAccessUrl={settings.appAccessUrl}
-        appAccessLabel={settings.appAccessLabel}
       />
       <FloatingWhatsapp
         whatsappNumber={settings.whatsappNumber}

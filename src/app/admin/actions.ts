@@ -130,8 +130,6 @@ export async function updateSiteSettings(formData: FormData) {
       primaryColor: shortText,
       secondaryColor: shortText,
       backgroundColor: shortText,
-      appAccessUrl: z.string().url("Informe uma URL válida."),
-      appAccessLabel: shortText,
     })
     .parse({
       businessName: formData.get("businessName"),
@@ -151,8 +149,6 @@ export async function updateSiteSettings(formData: FormData) {
       primaryColor: formData.get("primaryColor"),
       secondaryColor: formData.get("secondaryColor"),
       backgroundColor: formData.get("backgroundColor"),
-      appAccessUrl: formData.get("appAccessUrl"),
-      appAccessLabel: formData.get("appAccessLabel"),
     });
 
   const normalized = {
@@ -183,12 +179,10 @@ export async function updateSiteSettings(formData: FormData) {
       googleMapsEmbed: normalized.googleMapsEmbed || null,
       alternateLogoUrl: normalized.alternateLogoUrl || null,
       faviconUrl: normalized.faviconUrl || null,
-      appAccessEnabled: formBool(formData, "appAccessEnabled"),
     },
     create: {
       id: "main",
       ...normalized,
-      appAccessEnabled: formBool(formData, "appAccessEnabled"),
     },
   });
 

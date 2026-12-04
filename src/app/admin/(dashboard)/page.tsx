@@ -13,7 +13,7 @@ import { can, canAccessAdminPath } from "@/lib/admin-permissions";
 import { orderOverview, overviewPeriod, siteOverview } from "@/lib/admin-overview";
 import { money, orderProgressLabels } from "@/lib/catalog";
 import { catalogSettings } from "@/lib/catalog-data";
-import { getBrands, getCarouselSlides, getCategories, getFaqItems, getGoogleReviews, getSiteSetting } from "@/lib/content";
+import { getBrands, getCarouselSlides, getCategories, getFaqItems, getGoogleReviews } from "@/lib/content";
 import { prisma } from "@/lib/prisma";
 
 const number = new Intl.NumberFormat("pt-BR");
@@ -90,12 +90,11 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const managesContent = can(user.role, "manageContent");
   const managesMedia = can(user.role, "manageMedia");
   const period = overviewPeriod();
-  const [orders, products, store, views, site, slides, content] = await Promise.all([
+  const [orders, products, store, views, slides, content] = await Promise.all([
     ordersAllowed ? orderOverview(period) : null,
     catalogAllowed ? prisma.catalogProduct.count({ where: { active: true, archivedAt: null } }) : null,
     catalogAllowed ? catalogSettings() : null,
     can(user.role, "viewMetrics") ? siteOverview(period) : null,
-    managesSite ? getSiteSetting() : null,
     managesMedia ? getCarouselSlides(false) : null,
     managesContent ? Promise.all([getBrands(false), getCategories(false), getFaqItems(false), getGoogleReviews(false)]) : null,
   ]);
@@ -177,10 +176,6 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
                     </li>
                   ))}
                 </ul>
-                {site && <p className="mt-3 border-t border-stone-200 pt-3 text-sm text-stone-600">
-                  Botão de acesso ao sistema {site.appAccessEnabled ? "ativo" : "oculto"}.{" "}
-                  <Link href="/admin/configuracoes" className="font-semibold underline">Configurações do site</Link>
-                </p>}
               </div>
             )}
           </div>

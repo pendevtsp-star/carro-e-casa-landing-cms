@@ -13,9 +13,6 @@ type FooterProps = {
   whatsappNumber: string;
   whatsappMessage: string;
   instagramUrl: string;
-  appAccessEnabled: boolean;
-  appAccessUrl: string;
-  appAccessLabel: string;
 };
 
 export function Footer({
@@ -25,9 +22,6 @@ export function Footer({
   whatsappNumber,
   whatsappMessage,
   instagramUrl,
-  appAccessEnabled,
-  appAccessUrl,
-  appAccessLabel,
 }: FooterProps) {
   const year = new Date().getFullYear();
   const whatsappUrl = buildWhatsappUrl(whatsappNumber, whatsappMessage);
@@ -75,11 +69,6 @@ export function Footer({
               <Camera className="size-4" aria-hidden />
               Instagram
             </Button>
-            {appAccessEnabled ? (
-              <Button href={appAccessUrl} variant="secondary">
-                {appAccessLabel}
-              </Button>
-            ) : null}
           </div>
         </div>
       </Container>
