@@ -221,6 +221,8 @@ enum CatalogPayment {
   PIX
   CARD
   CARD_INSTALLMENTS
+  DEBIT
+  CREDIT
 }
 
 enum CatalogFulfillment {
@@ -249,8 +251,10 @@ model CatalogSetting {
   enabled     Boolean @default(false)
   pixEnabled  Boolean @default(false)
   cardEnabled Boolean @default(false)
+  debitEnabled Boolean @default(false)
   installmentsEnabled Boolean @default(false)
   maxInstallments Int @default(2)
+  minimumInstallment Int @default(5000)
   pixRate     Int     @default(0)
   cardRate    Int     @default(0)
   pixAllProducts  Boolean @default(false)
@@ -373,6 +377,7 @@ model CatalogOrder {
   fulfillment CatalogFulfillment
   payment     CatalogPayment?
   installments Int?
+  minimumInstallment Int?
   region      String?
   fee         Int?
   subtotal    Int

@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
-import { deliveryKey, formatPhone, installmentLabel, orderMessage, unitAmounts } from "../src/lib/catalog";
+import { availableCreditInstallments, deliveryKey, formatPhone, installmentLabel, orderMessage, unitAmounts } from "../src/lib/catalog";
 import { advanceCatalogOrder, cancelCatalogOrder, confirmCatalogOrder, quoteCatalog, recordCatalogPayment, submitCatalogOrder } from "../src/lib/catalog-orders";
+import { removeCatalogPhotos } from "../src/lib/catalog-photo-removal";
 import { monthlyCatalogSales } from "../src/lib/catalog-data";
 import { promotionStatus, storeMonthStart } from "../src/lib/catalog-promotions";
 import { parseCatalogDate, parseCents } from "../src/lib/catalog-admin-input";
@@ -33,7 +34,7 @@ async function main() {
     price: 100, promotionPrice: 51, pixDiscount: true, cardDiscount: false, stackDiscount: true,
     categoryPaymentRule: { pixRate: null, cardRate: null, paymentPromotionStack: null },
   }, {
-    pixRate: 1000, cardRate: 0, pixEnabled: true, cardEnabled: false, installmentsEnabled: false, maxInstallments: 2,
+    pixRate: 1000, cardRate: 0, pixEnabled: true, debitEnabled: false, cardEnabled: false, installmentsEnabled: false, maxInstallments: 2, minimumInstallment: 5000,
     pixAllProducts: false, cardAllProducts: false, paymentPromotionStack: null,
   }, "PIX").discount, 5);
 
@@ -42,7 +43,7 @@ async function main() {
     code, slug: code.toLowerCase(), name: "Componente de teste",
     summary: "Componente fictício para teste automatizado.", description: "Teste de estoque.",
     price: 3000, stock: 2, promotionPrice: 2500, pixDiscount: true, stackDiscount: true, active: true,
-    imageUrl: "/generated/carousel-auto-care.png",
+    imageUrl: "/generated/carousel-auto-care.png", galleryImageUrls: ["/generated/carousel-home-care.png", "/generated/hero-care-studio.png"],
   } });
   const kit = await prisma.catalogProduct.create({ data: {
     code: code + "-KIT", slug: code.toLowerCase() + "-kit", name: "Kit de teste",
@@ -52,11 +53,23 @@ async function main() {
   } });
   const created: string[] = [];
   try {
+    const photos = { cover: product.imageUrl, gallery: product.galleryImageUrls };
+    const readPhotos = (id: string) => prisma.catalogProduct.findUniqueOrThrow({
+      where: { id }, select: { imageUrl: true, galleryImageUrls: true },
+    });
+    assert.equal(await removeCatalogPhotos(product.id, photos, [photos.cover, photos.gallery[1]]), true);
+    assert.deepEqual(await readPhotos(product.id), { imageUrl: photos.gallery[0], galleryImageUrls: [] });
+    assert.equal(await removeCatalogPhotos(product.id, photos, [photos.gallery[0]]), false);
+    assert.equal(await removeCatalogPhotos(product.id, { cover: photos.gallery[0], gallery: [] }, [photos.gallery[0]]), true);
+    assert.deepEqual(await readPhotos(product.id), { imageUrl: "", galleryImageUrls: [] });
+    assert.equal((await readPhotos(kit.id)).imageUrl, photos.cover);
+
     const zone = await prisma.catalogDeliveryZone.findFirstOrThrow({ where: { district: "Poço" } });
     const request = { items: [{ id: product.id, quantity: 2 }], payment: "PIX", fulfillment: "DELIVERY", region: zone };
     assert.equal(deliveryKey({ city: "MACEIO ", district: "poco", state: "AL" }), zone.key);
     assert.match(installmentLabel(9001, 2), /1× de R\$\s*45,01 \+ 1× de R\$\s*45,00/);
-    const outside = await quoteCatalog({ ...request, region: { city: "Recife", district: "Boa Viagem", state: "PE" } });
+    const outsideRegion = { city: "Recife", district: "Boa Viagem", state: "PE" };
+    const outside = await quoteCatalog({ ...request, region: outsideRegion });
     assert.equal(outside.quote.fee, null);
     assert.equal(outside.quote.leadTime, null);
     const retailKit = await prisma.catalogProduct.findUniqueOrThrow({ where: { code: "KITBRILHO" } });
@@ -66,10 +79,25 @@ async function main() {
     assert.equal(pixKit.quote.subtotal, 7800);
     assert.equal(pixKit.quote.discount, 390);
     assert.equal(pixKit.quote.total, 8610);
-    const cardKit = await quoteCatalog({ ...kitRequest, payment: "CARD_INSTALLMENTS", installments: 2 });
+    const limits = { minimumInstallment: 5000, installmentsEnabled: true, maxInstallments: 6 };
+    assert.equal(availableCreditInstallments(9999, limits), 1);
+    assert.equal(availableCreditInstallments(10000, limits), 2);
+    assert.equal(availableCreditInstallments(10000, { ...limits, minimumInstallment: 6000 }), 1);
+    assert.equal(availableCreditInstallments(50000, limits), 6);
+    const creditRequest = { ...kitRequest, payment: "CARD_INSTALLMENTS", installments: 2 };
+    await assert.rejects(quoteCatalog(creditRequest), /mínimo por parcela/);
+    const eligibleKit = { ...creditRequest, items: [{ id: retailKit.id, quantity: 3 }] };
+    const cardKit = await quoteCatalog(eligibleKit);
     assert.equal(cardKit.quote.discount, 0);
     assert.equal(cardKit.quote.installments, 2);
-    assert.equal(cardKit.quote.total, 9000);
+    assert.equal(cardKit.quote.total, 12900);
+    assert.equal(cardKit.quote.minimumInstallment, 5000);
+    const creditMessage = orderMessage("CC-TEST", cardKit.quote, { name: "Ana", phone: "(82) 99999-9999" });
+    assert.match(creditMessage, /2× de R\$\s*64,50/);
+    assert.match(creditMessage, /Parcela mínima\* R\$\s*50,00/);
+    await assert.rejects(quoteCatalog({ ...creditRequest, region: outsideRegion }), /mínimo por parcela/);
+    const coupon = await prisma.catalogCoupon.create({ data: { code: code.toUpperCase(), kind: "FIXED", amount: 3000 } });
+    await assert.rejects(quoteCatalog({ ...eligibleKit, couponCode: coupon.code }), /mínimo por parcela/);
     await assert.rejects(quoteCatalog({ ...kitRequest, payment: "CARD_INSTALLMENTS", installments: 7 }), /quantidade de parcelas/);
     const initial = await quoteCatalog(request);
     assert.equal(initial.quote.leadTime, "Até 1 dia útil após a confirmação");
@@ -136,8 +164,9 @@ async function main() {
     await cancelCatalogOrder(confirmed.id, true);
     assert.deepEqual(await monthlyCatalogSales([kit.id], rankingTime), []);
     assert.equal((await prisma.catalogProduct.findUniqueOrThrow({ where: { id: product.id } })).stock, 2);
-    console.log("Catálogo: máscaras, promoções, descontos, frete, kits, criação idempotente, confirmação concorrente, prazos, fila, ranking mensal e devolução passaram.");
+    console.log("Catálogo: fotos, parcelamento, máscaras, promoções, descontos, frete, kits, confirmação concorrente e fila verificados.");
   } finally {
+    await prisma.catalogCoupon.deleteMany({ where: { code: code.toUpperCase() } });
     await prisma.catalogOrder.deleteMany({ where: { id: { in: created } } });
     await prisma.catalogProduct.delete({ where: { id: kit.id } });
     await prisma.catalogProduct.delete({ where: { id: product.id } });

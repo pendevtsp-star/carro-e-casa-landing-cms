@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { CreditCard, QrCode, WalletCards } from "lucide-react";
 import { useState, useTransition } from "react";
 import { checkCatalogCoupon, prepareCatalogOrder } from "@/app/loja/actions";
 import { useCatalogCart } from "@/components/catalog/cart-provider";
@@ -10,17 +11,22 @@ import { CheckoutAddress, emptyAddress } from "@/components/catalog/checkout-add
 import { CheckoutBuyer } from "@/components/catalog/checkout-buyer";
 import { CartTotals } from "@/components/catalog/cart-totals";
 import {
-  deliveryKey, estimatedLeadTime, formatPhone, maxQuantity, merchandiseTotal, money, orderMessage, orderPaymentLabel, paymentLabel, paymentOptions, phoneDigits, unitAmounts,
+  availableCreditInstallments, deliveryKey, estimatedLeadTime, formatPhone, installmentLabel, maxQuantity, merchandiseTotal, money, orderMessage, orderPaymentLabel, paymentOptions, phoneDigits, unitAmounts,
   type DeliveryZone, type Fulfillment, type FulfillmentTimes, type Payment, type PaymentSettings, type Product, type Quote,
 } from "@/lib/catalog";
 import { buyerAddressText, buyerSchema, companyMessage, formatCnpj, type Buyer, type Company, type PreviousOrder } from "@/lib/catalog-buyers";
 import { couponMinimumMessage, couponSavings, maxCouponCodeLength, normalizeCouponCode, type Coupon } from "@/lib/catalog-coupons";
-import { buildWhatsappUrl } from "@/lib/utils";
+import { buildWhatsappUrl, cn } from "@/lib/utils";
 
 type CartProduct = Pick<Product, "id" | "slug" | "name" | "stock" | "price" | "promotionPrice" | "pixDiscount" | "cardDiscount" | "stackDiscount" | "categoryPaymentRule">;
 
 const inputStyle = "h-11 w-full rounded-md border border-neutral-300 bg-white px-3 font-normal text-brand-dark";
 const actionStyle = "inline-flex w-fit items-center rounded-md bg-brand px-4 py-2.5 text-sm font-bold text-brand-dark disabled:opacity-50";
+const methods = [
+  { value: "PIX", label: "Pix", icon: QrCode },
+  { value: "DEBIT", label: "Cartão de débito", icon: WalletCards },
+  { value: "CREDIT", label: "Cartão de crédito", icon: CreditCard },
+] as const;
 
 export function Checkout({ products, settings, zones, storeAddress, recoveryUrl }: {
   products: CartProduct[];
@@ -54,16 +60,17 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
   const zone = region ? zones.find(item => deliveryKey(item) === deliveryKey(region)) : undefined;
   const productMap = new Map(products.map(item => [item.id, item]));
   const unavailable = items.some(item => (productMap.get(item.id)?.stock ?? 0) < item.quantity);
-  const estimate = items.reduce((sum, item) => {
+  const estimateForPayment = (method: Payment | null) => items.reduce((sum, item) => {
     const product = productMap.get(item.id);
     if (!product) return sum;
-    const { promotion, discount } = unitAmounts(product, settings, payment);
+    const { promotion, discount } = unitAmounts(product, settings, method);
     return {
       subtotal: sum.subtotal + product.price * item.quantity,
       promotion: sum.promotion + promotion * item.quantity,
       discount: sum.discount + discount * item.quantity,
     };
   }, { subtotal: 0, promotion: 0, discount: 0 });
+  const estimate = estimateForPayment(payment);
   const fee = fulfillment === "PICKUP" ? 0 : zone?.fee ?? null;
   const selectedInstallments = payment === "CARD_INSTALLMENTS" ? installments : null;
   const couponCode = normalizeCouponCode(couponDraft);
@@ -73,6 +80,12 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
   const eligibleCoupon = checkedCoupon && merchandise >= checkedCoupon.minimumAmount ? checkedCoupon : null;
   const couponFeedback = couponError || (checkedCoupon && !eligibleCoupon ? couponMinimumMessage(checkedCoupon.minimumAmount) : "");
   const estimatedCouponDiscount = couponSavings(eligibleCoupon, merchandise);
+  const parcelMerchandise = payment === "CARD_INSTALLMENTS" ? merchandise : merchandiseTotal(estimateForPayment("CARD_INSTALLMENTS"));
+  const parcelCoupon = checkedCoupon && parcelMerchandise >= checkedCoupon.minimumAmount ? checkedCoupon : null;
+  const parcelTotal = parcelMerchandise - couponSavings(parcelCoupon, parcelMerchandise) + (fee ?? 0);
+  const parcelLimit = availableCreditInstallments(parcelTotal, settings);
+  const creditSelected = payment === "CREDIT" || payment === "CARD_INSTALLMENTS";
+  const unavailableInstallments = payment === "CARD_INSTALLMENTS" && installments > parcelLimit;
   const estimatedAmounts = {
     ...estimate, couponCode: eligibleCoupon?.code ?? null, couponDiscount: estimatedCouponDiscount,
     fee, fulfillment, payment, installments: selectedInstallments, leadTime: estimatedLeadTime(settings, fulfillment, fee),
@@ -105,7 +118,8 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
     setCompany(previous.buyer.company);
     setAddress(previous.buyer.address ?? emptyAddress);
     setFulfillment(previous.buyer.address ? "DELIVERY" : "PICKUP");
-    setPayment(previous.payment && options.includes(previous.payment) ? previous.payment : options.length === 1 ? options[0] : null);
+    const previousPayment = previous.payment === "CARD" ? "CREDIT" : previous.payment;
+    setPayment(previousPayment && options.includes(previousPayment) ? previousPayment : options.length === 1 ? options[0] : null);
     setInstallments(previous.installments && previous.installments <= settings.maxInstallments ? previous.installments : 2);
     setRemember(true);
     setError("");
@@ -229,6 +243,7 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
           <div className="grid gap-4">
             <h2 className="text-xl font-bold">Revise seu pedido</h2>
             <p className="text-sm">{orderPaymentLabel(activeReview.quote.payment, activeReview.quote.installments, activeReview.quote.total)}</p>
+            {activeReview.quote.minimumInstallment != null && <p className="text-sm text-neutral-700">Parcela mínima de {money(activeReview.quote.minimumInstallment)}.</p>}
             <p className="text-sm text-neutral-700">{buyerAddressText(activeReview.customer.address) ?? "Retirada no balcão"}</p>
             <p className="text-sm text-neutral-700">{activeReview.customer.name} · {formatPhone(activeReview.customer.phone)}</p>
             {activeReview.customer.company && <p className="text-sm font-semibold">
@@ -270,17 +285,54 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
               <CheckoutAddress address={address} setAddress={setAddress} zone={zone} onLookup={setLookingUpCep} />
             )}
             {options.length > 0 ? (
-              <fieldset className="grid gap-2">
-                <legend className="mb-1 text-sm font-bold">Como prefere pagar?</legend>
-                {options.map(option => <label key={option} className="flex gap-2 text-sm"><input name="payment" type="radio" required checked={payment === option} onChange={() => setPayment(option)} /> {paymentLabel(option)}</label>)}
+              <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <legend className="mb-2 text-sm font-bold">Forma de pagamento</legend>
+                {methods.filter(method => options.includes(method.value) || (method.value === "CREDIT" && settings.installmentsEnabled))
+                  .map(({ value, label, icon: Icon }) => {
+                    const selected = value === "CREDIT" ? creditSelected : payment === value;
+                    const disabled = value === "CREDIT" && !settings.cardEnabled && parcelLimit < 2;
+                    return (
+                      <label key={value} className={cn("flex min-h-14 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-brand sm:min-h-24 sm:flex-col sm:items-start sm:gap-2",
+                        selected && !disabled ? "border-brand-dark bg-brand/15 text-brand-dark" : "border-neutral-300 bg-white text-brand-dark",
+                        disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer hover:border-brand-dark")}>
+                        <input name="payment" type="radio" required checked={selected && !disabled} disabled={disabled || pending} className="sr-only"
+                          onChange={() => {
+                            setPayment(value === "CREDIT" && !settings.cardEnabled ? "CARD_INSTALLMENTS" : value);
+                            setInstallments(2);
+                            setError("");
+                          }} />
+                        <Icon className="size-5 shrink-0" aria-hidden />
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
               </fieldset>
             ) : <p className="text-sm">Pagamento a combinar com a loja.</p>}
-            {payment === "CARD_INSTALLMENTS" && (
-              <label className="grid gap-1 text-sm font-semibold">Número de parcelas
-                <select className={inputStyle} value={installments} onChange={event => setInstallments(Number(event.target.value))}>
-                  {Array.from({ length: settings.maxInstallments - 1 }, (_, index) => index + 2).map(count => <option key={count} value={count}>{count} parcelas</option>)}
-                </select>
-              </label>
+            {settings.installmentsEnabled && (creditSelected || (!settings.cardEnabled && parcelLimit < 2)) && (
+              <div className="grid gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+                {creditSelected && (settings.cardEnabled || parcelLimit >= 2) && (
+                  <label className="grid gap-1 text-sm font-semibold">Número de parcelas
+                    <select className={inputStyle} required disabled={pending} value={payment === "CREDIT" ? "1" : unavailableInstallments ? "" : installments}
+                      onChange={event => {
+                        const count = Number(event.target.value);
+                        setPayment(count === 1 ? "CREDIT" : "CARD_INSTALLMENTS");
+                        setInstallments(count);
+                        setError("");
+                      }}>
+                      <option value="" disabled>Selecione</option>
+                      {settings.cardEnabled && <option value="1">1× à vista</option>}
+                      {Array.from({ length: Math.max(0, parcelLimit - 1) }, (_, index) => index + 2)
+                        .map(count => <option key={count} value={count}>{installmentLabel(parcelTotal, count)}</option>)}
+                    </select>
+                  </label>
+                )}
+                <p className="text-sm text-neutral-700" aria-live="polite">
+                  Parcela mínima de {money(settings.minimumInstallment)}.
+                  {parcelLimit < 2 && " O valor atual ainda não permite parcelar."}
+                  {parcelLimit >= 2 && unavailableInstallments && " Selecione a quantidade de parcelas novamente."}
+                  {fee === null && " Valores calculados antes do frete a combinar."}
+                </p>
+              </div>
             )}
             <fieldset className="grid gap-2">
               <legend className="mb-1 text-sm font-bold">Cupom de desconto</legend>
@@ -300,7 +352,7 @@ export function Checkout({ products, settings, zones, storeAddress, recoveryUrl 
               {eligibleCoupon && <p role="status" className="text-sm text-green-800">Cupom aplicado.</p>}
               {couponFeedback && <p id="checkout-coupon-error" role="alert" className="text-sm text-red-800">{couponFeedback}</p>}
             </fieldset>
-            <button className={actionStyle} disabled={unavailable || pending || (fulfillment === "DELIVERY" && lookingUpCep)}>{pending ? "Conferindo…" : "Revisar pedido"}</button>
+            <button className={actionStyle} disabled={unavailable || unavailableInstallments || pending || (fulfillment === "DELIVERY" && lookingUpCep)}>{pending ? "Conferindo…" : "Revisar pedido"}</button>
           </form>
       </section>
     </div>

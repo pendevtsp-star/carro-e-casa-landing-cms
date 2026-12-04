@@ -7,13 +7,13 @@ import { couponMinimumMessage, couponSavings, couponValidity, isCouponCode, maxC
 import { prisma } from "@/lib/prisma";
 import { catalogSettings, productInclude, publicProduct } from "@/lib/catalog-data";
 import {
-  brazilStates, deliveryKey, estimatedLeadTime, maxCardInstallments, maxCartLines, maxOrderCents, maxQuantity, merchandiseTotal, nextOrderProgress, paymentOptions,
+  availableCreditInstallments, brazilStates, catalogPayments, deliveryKey, estimatedLeadTime, maxCardInstallments, maxCartLines, maxOrderCents, maxQuantity, merchandiseTotal, money, nextOrderProgress, paymentOptions,
   stockRequirements, unitAmounts, type OrderProgress, type Quote,
 } from "@/lib/catalog";
 
 const checkoutSchema = z.object({
   items: z.array(z.object({ id: z.string().min(1).max(64), quantity: z.number().int().min(1).max(maxQuantity) })).min(1).max(maxCartLines),
-  payment: z.enum(["PIX", "CARD", "CARD_INSTALLMENTS"]).nullable(),
+  payment: z.enum(catalogPayments).nullable(),
   installments: z.number().int().min(2).max(maxCardInstallments).nullable().optional(),
   fulfillment: z.enum(["PICKUP", "DELIVERY"]),
   region: z.object({ city: z.string().trim().min(1).max(60), district: z.string().trim().min(1).max(60), state: z.enum(brazilStates) }).nullable(),
@@ -102,7 +102,8 @@ async function priceCheckout(input: CheckoutInput, phone?: unknown) {
   ]);
   if (!settings.enabled) throw new CatalogError("O catálogo está indisponível no momento.");
   const options = paymentOptions(settings);
-  if (options.length ? !input.payment || !options.includes(input.payment) : input.payment !== null) {
+  const paymentAvailable = input.payment !== null && (options.includes(input.payment) || (input.payment === "CARD" && settings.cardEnabled));
+  if (options.length ? !paymentAvailable : input.payment !== null) {
     throw new CatalogError("As opções de pagamento mudaram. Atualize o catálogo e revise o carrinho.");
   }
   const installments = input.installments ?? null;
@@ -140,6 +141,10 @@ async function priceCheckout(input: CheckoutInput, phone?: unknown) {
   const couponDiscount = couponSavings(coupon, merchandise);
   const fee = input.fulfillment === "PICKUP" ? 0 : zone?.fee ?? null;
   const total = fee === null ? null : merchandise - couponDiscount + fee;
+  const minimumInstallment = installments ? settings.minimumInstallment : null;
+  if (installments && installments > availableCreditInstallments(merchandise - couponDiscount + (fee ?? 0), settings)) {
+    throw new CatalogError("O total disponível não permite essa quantidade de parcelas. O mínimo por parcela é " + money(settings.minimumInstallment) + ".");
+  }
   if (total !== null && total > maxOrderCents) {
     throw new CatalogError("O valor do carrinho excede o limite por pedido.");
   }
@@ -149,9 +154,10 @@ async function priceCheckout(input: CheckoutInput, phone?: unknown) {
     leadTime: estimatedLeadTime(settings, input.fulfillment, fee),
     region: region ? (zone ?? region).district + " — " + (zone ?? region).city + "/" + region.state : null,
     ...(coupon ? { couponCode: coupon.code, couponDiscount } : {}),
+    ...(minimumInstallment !== null ? { minimumInstallment } : {}),
   };
   const key = createHash("sha256").update(JSON.stringify(details)).digest("hex");
-  const quote: Quote = { ...details, couponCode: coupon?.code ?? null, couponDiscount, lines: lines.map(line => ({
+  const quote: Quote = { ...details, couponCode: coupon?.code ?? null, couponDiscount, minimumInstallment, lines: lines.map(line => ({
       productId: line.productId, name: line.name, code: line.code, quantity: line.quantity,
       unitPrice: line.unitPrice, promotion: line.promotion, discount: line.discount,
     })), key };
@@ -165,7 +171,7 @@ export async function submitCatalogOrder(raw: unknown, context?: { buyer: unknow
       where: { requestId: input.requestId },
       select: {
         code: true, quoteKey: true, subtotal: true, promotion: true, discount: true, couponCode: true,
-        couponDiscount: true, fee: true, total: true, payment: true, installments: true,
+        couponDiscount: true, fee: true, total: true, payment: true, installments: true, minimumInstallment: true,
         fulfillment: true, leadTime: true, region: true,
         lines: { select: { productId: true, name: true, code: true, quantity: true, unitPrice: true, promotion: true, discount: true } },
       },
@@ -218,6 +224,9 @@ export async function confirmCatalogOrder(id: string, agreedFee: number | null, 
     if (!leadTime || leadTime.length > 120) throw new CatalogError("Informe o prazo combinado com o cliente.");
     const total = merchandiseTotal(order) + fee;
     if (total > maxOrderCents) throw new CatalogError("O valor excede o limite por pedido.");
+    if (order.installments && order.minimumInstallment && Math.floor(total / order.installments) < order.minimumInstallment) {
+      throw new CatalogError("O total confirmado fica abaixo do mínimo de " + money(order.minimumInstallment) + " por parcela.");
+    }
     const changed = await tx.catalogOrder.updateMany({
       where: { id, status: "PENDING" },
       data: { status: "CONFIRMED", fee, total, leadTime, confirmedAt: new Date() },

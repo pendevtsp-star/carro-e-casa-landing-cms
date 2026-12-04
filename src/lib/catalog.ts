@@ -1,11 +1,14 @@
 
-export type Payment = "PIX" | "CARD" | "CARD_INSTALLMENTS";
+export const catalogPayments = ["PIX", "CARD", "CARD_INSTALLMENTS", "DEBIT", "CREDIT"] as const;
+export type Payment = (typeof catalogPayments)[number];
 export type Fulfillment = "PICKUP" | "DELIVERY";
 export type PaymentSettings = {
   pixEnabled: boolean;
   cardEnabled: boolean;
+  debitEnabled: boolean;
   installmentsEnabled: boolean;
   maxInstallments: number;
+  minimumInstallment: number;
   pixRate: number;
   cardRate: number;
   pixAllProducts: boolean;
@@ -57,6 +60,7 @@ export type Quote = {
   total: number | null;
   payment: Payment | null;
   installments: number | null;
+  minimumInstallment: number | null;
   fulfillment: Fulfillment;
   leadTime: string | null;
   region: string | null;
@@ -81,7 +85,9 @@ export function money(cents: number) {
 export function paymentLabel(payment: Payment | null) {
   if (payment === "PIX") return "Pix";
   if (payment === "CARD") return "Cartão à vista";
-  if (payment === "CARD_INSTALLMENTS") return "Cartão parcelado";
+  if (payment === "DEBIT") return "Cartão de débito";
+  if (payment === "CREDIT") return "Cartão de crédito à vista";
+  if (payment === "CARD_INSTALLMENTS") return "Cartão de crédito parcelado";
   return "A combinar";
 }
 
@@ -114,7 +120,8 @@ export function nextOrderProgress(fulfillment: Fulfillment, progress: OrderProgr
 export function paymentOptions(settings: PaymentSettings): Payment[] {
   const options: Payment[] = [];
   if (settings.pixEnabled) options.push("PIX");
-  if (settings.cardEnabled) options.push("CARD");
+  if (settings.debitEnabled) options.push("DEBIT");
+  if (settings.cardEnabled) options.push("CREDIT");
   if (settings.installmentsEnabled) options.push("CARD_INSTALLMENTS");
   return options;
 }
@@ -128,7 +135,9 @@ export function unitAmounts(product: Pick<Product, "price" | "promotionPrice" | 
   if (eligible && payment === "PIX" && settings.pixEnabled) {
     rate = rule.pixRate ?? (settings.pixAllProducts || product.pixDiscount ? settings.pixRate : 0);
   }
-  if (eligible && payment === "CARD" && settings.cardEnabled) {
+  const cardAtSight = payment === "DEBIT" ? settings.debitEnabled
+    : (payment === "CARD" || payment === "CREDIT") && settings.cardEnabled;
+  if (eligible && cardAtSight) {
     rate = rule.cardRate ?? (settings.cardAllProducts || product.cardDiscount ? settings.cardRate : 0);
   }
   return {
@@ -142,6 +151,10 @@ export function installmentLabel(total: number, installments: number) {
   const extra = total % installments;
   if (!extra) return installments + "× de " + money(base);
   return extra + "× de " + money(base + 1) + " + " + (installments - extra) + "× de " + money(base);
+}
+
+export function availableCreditInstallments(total: number, settings: Pick<PaymentSettings, "minimumInstallment" | "maxInstallments" | "installmentsEnabled">) {
+  return settings.installmentsEnabled ? Math.min(settings.maxInstallments, Math.floor(total / settings.minimumInstallment)) : 0;
 }
 
 export function orderPaymentLabel(payment: Payment | null, installments: number | null, total: number | null) {
@@ -214,6 +227,7 @@ export function orderMessage(code: string, quote: Quote, contact: { name: string
     contact.address ? "*Endereço* " + contact.address : "",
     "*Prazo* " + (quote.leadTime ?? "A combinar antes da confirmação"),
     "*Pagamento* " + orderPaymentLabel(quote.payment, quote.installments, quote.total),
+    quote.minimumInstallment != null ? "*Parcela mínima* " + money(quote.minimumInstallment) : "",
     "*Contato* " + contact.name + " — " + contact.phone,
   ].filter(Boolean).join("\n");
   const sections = [

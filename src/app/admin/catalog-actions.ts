@@ -11,6 +11,7 @@ import { parseCents, parseCatalogDate, parsePromotion } from "@/lib/catalog-admi
 import { removeCatalogCategory, writeCatalogCategory } from "@/lib/catalog-categories";
 import { isCouponCode, normalizeCouponCode } from "@/lib/catalog-coupons";
 import { maxCatalogPhotos, maxCatalogUploadMb } from "@/lib/catalog-photo-limits";
+import { removeCatalogPhotos } from "@/lib/catalog-photo-removal";
 import { advanceCatalogOrder, cancelCatalogOrder, CatalogError, confirmCatalogOrder, recordCatalogPayment } from "@/lib/catalog-orders";
 import { promotionRemovals, promotionStatus } from "@/lib/catalog-promotions";
 import { createRecoveryLink } from "@/lib/catalog-customers";
@@ -91,7 +92,7 @@ export async function saveCatalogProduct(form: FormData) {
     if (existing && expectedPhotos !== null && expectedPhotos !== JSON.stringify([existing.imageUrl, ...existing.galleryImageUrls])) {
       throw new CatalogError("As fotos mudaram. Confira a galeria atual antes de salvar.");
     }
-    const cover = imageSchema.parse(formString(form, "imageUrl"));
+    const cover = imageSchema.parse(formString(form, "imageUrl") || existing?.imageUrl || "");
     const coverFile = form.get("file");
     const hasCoverUpload = coverFile instanceof File && coverFile.size > 0;
     const galleryFiles = form.getAll("galleryFiles").filter((file): file is File => file instanceof File && file.size > 0);
@@ -100,8 +101,7 @@ export async function saveCatalogProduct(form: FormData) {
       throw new CatalogError("Envie até " + maxCatalogUploadMb + " MB de fotos por vez.");
     }
 
-    const removed = new Set(form.getAll("removeGalleryPhoto"));
-    const gallery = new Set(existing?.galleryImageUrls.filter(url => !removed.has(url)));
+    const gallery = new Set(existing?.galleryImageUrls);
     const libraryPhoto = imageSchema.parse(formString(form, "galleryLibrary"));
     if (libraryPhoto) gallery.add(libraryPhoto);
     if (!hasCoverUpload && cover) gallery.delete(cover);
@@ -142,6 +142,24 @@ export async function saveCatalogProduct(form: FormData) {
       }
     });
   });
+}
+
+export async function deleteCatalogPhotos(input: unknown): Promise<string | null> {
+  await requireCapability("manageCatalog");
+  const photo = z.string().max(500);
+  const parsed = z.object({
+    id: idSchema, cover: photo, gallery: z.array(photo).max(maxCatalogPhotos),
+    selected: z.array(photo.min(1)).min(1).max(maxCatalogPhotos),
+  }).safeParse(input);
+  if (!parsed.success) return "Selecione as fotos para excluir.";
+  const { id, cover, gallery, selected } = parsed.data;
+  if (!await removeCatalogPhotos(id, { cover, gallery }, selected)) {
+    return "As fotos foram atualizadas. Reabra o produto e selecione novamente.";
+  }
+  revalidatePath(catalog + "/" + id);
+  revalidatePath(catalog);
+  revalidatePath("/loja", "layout");
+  return null;
 }
 
 function categoryName(form: FormData) {
@@ -287,10 +305,14 @@ export async function saveCatalogCoupon(form: FormData) {
 
 export async function saveCatalogSettings(form: FormData) {
   await save(catalog + "/configuracoes", async () => {
+    const minimumInstallment = parseCents(formString(form, "minimumInstallment"), "o valor mínimo por parcela");
+    if (!minimumInstallment) throw new CatalogError("O valor mínimo por parcela precisa ser maior que zero.");
     const data = {
       enabled: formBool(form, "enabled"), pixEnabled: formBool(form, "pixEnabled"),
       cardEnabled: formBool(form, "cardEnabled"),
+      debitEnabled: formBool(form, "debitEnabled"),
       installmentsEnabled: formBool(form, "installmentsEnabled"),
+      minimumInstallment,
       deliveryLeadTime: z.string().max(120).parse(formString(form, "deliveryLeadTime")) || null,
       pickupLeadTime: z.string().max(120).parse(formString(form, "pickupLeadTime")) || null,
       maxInstallments: z.coerce.number().int().min(2).max(maxCardInstallments).parse(formString(form, "maxInstallments")),

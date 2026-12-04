@@ -9,7 +9,8 @@ export const catalogSettings = cache(async () => (
   await prisma.catalogSetting.findUnique({ where: { id: "main" } })
   ?? {
     id: "main", monthlyHighlights: false, pickupLeadTime: null, deliveryLeadTime: null, enabled: false,
-    pixEnabled: false, cardEnabled: false, installmentsEnabled: false, maxInstallments: 2, pixRate: 0, cardRate: 0,
+    pixEnabled: false, cardEnabled: false, debitEnabled: false, installmentsEnabled: false, maxInstallments: 2,
+    minimumInstallment: 5000, pixRate: 0, cardRate: 0,
     pixAllProducts: false, cardAllProducts: false, paymentPromotionStack: null,
   }
 ));

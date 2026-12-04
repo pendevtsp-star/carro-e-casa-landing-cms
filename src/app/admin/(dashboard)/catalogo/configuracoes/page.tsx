@@ -5,6 +5,7 @@ import { AdminPage } from "@/components/admin/admin-page";
 import { Alert } from "@/components/admin/alert";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { DeliveryZoneForm } from "@/components/admin/delivery-zone-form";
+import { CurrencyInput } from "@/components/catalog/currency-input";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
 import { maxCardInstallments, money } from "@/lib/catalog";
@@ -25,20 +26,21 @@ export default async function CatalogSettingsPage({ searchParams }: { searchPara
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       <form action={saveCatalogSettings} className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-5">
         <FormCheckbox label="Publicar catálogo" name="enabled" defaultChecked={settings.enabled} />
-        <div className="grid items-start gap-4 xl:grid-cols-3">
-          <div className="grid gap-3">
+        <fieldset className="grid gap-4 rounded-lg border border-neutral-200 p-4">
+          <legend className="px-1 font-semibold">Formas de pagamento</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
             <FormCheckbox label="Oferecer Pix" name="pixEnabled" defaultChecked={settings.pixEnabled} />
+            <FormCheckbox label="Oferecer cartão de débito" name="debitEnabled" defaultChecked={settings.debitEnabled} />
+            <FormCheckbox label="Oferecer cartão de crédito à vista" name="cardEnabled" defaultChecked={settings.cardEnabled} />
+            <FormCheckbox label="Oferecer cartão de crédito parcelado" name="installmentsEnabled" defaultChecked={settings.installmentsEnabled} />
           </div>
-          <div className="grid gap-3">
-            <FormCheckbox label="Oferecer cartão à vista" name="cardEnabled" defaultChecked={settings.cardEnabled} />
-          </div>
-          <div className="grid gap-3">
-            <FormCheckbox label="Oferecer cartão parcelado" name="installmentsEnabled" defaultChecked={settings.installmentsEnabled} />
+          <div className="grid items-start gap-3 sm:grid-cols-2">
             <FormSelect label="Máximo de parcelas" name="maxInstallments" defaultValue={settings.maxInstallments}
-              options={Array.from({ length: maxCardInstallments - 1 }, (_, index) => ({ value: String(index + 2), label: (index + 2) + " parcelas" }))}
-              help="O parcelamento usa o total do pedido, com as promoções dos produtos." />
+              options={Array.from({ length: maxCardInstallments - 1 }, (_, index) => ({ value: String(index + 2), label: (index + 2) + " parcelas" }))} />
+            <CurrencyInput label="Valor mínimo por parcela" name="minimumInstallment" cents={settings.minimumInstallment} required />
           </div>
-        </div>
+          <p className="text-sm text-neutral-700">O limite considera os descontos, o cupom e o frete, quando a taxa estiver definida.</p>
+        </fieldset>
         <fieldset className="grid gap-3 rounded-lg border border-neutral-200 p-4 sm:grid-cols-2">
           <legend className="px-1 font-semibold">Prazo de recebimento</legend>
           <FormInput label="Prazo de retirada" name="pickupLeadTime" defaultValue={settings.pickupLeadTime}

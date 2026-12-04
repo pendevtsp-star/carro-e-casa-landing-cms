@@ -43,6 +43,8 @@ async function main() {
     const general = (await quoteCatalog(pix)).quote;
     assert.equal(general.discount, 390);
     assert.equal((await quoteCatalog(card)).quote.discount, 156);
+    assert.equal((await quoteCatalog({ ...card, payment: "DEBIT" })).quote.discount, 156);
+    assert.equal((await quoteCatalog({ ...card, payment: "CREDIT" })).quote.discount, 156);
 
     await prisma.catalogCategory.update({
       where: { name: category }, data: { pixRate: 1000, cardRate: 0, paymentPromotionStack: true },

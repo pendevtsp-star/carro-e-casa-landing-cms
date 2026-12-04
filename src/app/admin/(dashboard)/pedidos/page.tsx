@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import { BadgeCheck, ChevronDown, CircleCheck, CircleDollarSign, CircleX, Clock3, PackageCheck, Store, Truck } from "lucide-react";
 import { advanceOrderAction, cancelOrderAction, confirmOrderAction, recordPaymentAction, registerInvoiceAction, registerOrderAction } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { CatalogRecoveryLink } from "@/components/admin/catalog-recovery-link";
@@ -9,21 +10,22 @@ import { CurrencyInput } from "@/components/catalog/currency-input";
 import { CopyText } from "@/components/catalog/copy-text";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
-import { formatPhone, isOrderProgress, money, nextOrderProgress, orderPaymentLabel, orderProgressLabels, quoteAmounts } from "@/lib/catalog";
+import { formatPhone, isOrderProgress, money, nextOrderProgress, orderPaymentLabel, quoteAmounts } from "@/lib/catalog";
 import { getSiteSetting } from "@/lib/content";
 import { prisma } from "@/lib/prisma";
+import { cn } from "@/lib/utils";
 
-const states = {
-  PENDING: "Aguardando confirmação",
-  CONFIRMED: "Confirmado",
-  CANCELED: "Cancelado",
+const stages = {
+  PENDING: { label: "Aguardando confirmação", icon: Clock3, tone: "bg-amber-100 text-amber-950", edge: "border-l-amber-500" },
+  TO_PREPARE: { label: "Aceito · A separar", icon: PackageCheck, tone: "bg-sky-100 text-sky-950", edge: "border-l-sky-600" },
+  READY_FOR_PICKUP: { label: "Pronto para retirada", icon: Store, tone: "bg-indigo-100 text-indigo-950", edge: "border-l-indigo-500" },
+  OUT_FOR_DELIVERY: { label: "Em entrega", icon: Truck, tone: "bg-violet-100 text-violet-950", edge: "border-l-violet-500" },
+  DELIVERED: { label: "Entregue", icon: BadgeCheck, tone: "bg-emerald-100 text-emerald-950", edge: "border-l-emerald-600" },
+  PICKED_UP: { label: "Retirado", icon: CircleCheck, tone: "bg-teal-100 text-teal-950", edge: "border-l-teal-600" },
+  COMPLETED: { label: "Concluídos", icon: CircleCheck, tone: "bg-emerald-100 text-emerald-950", edge: "border-l-emerald-600" },
+  CANCELED: { label: "Cancelado", icon: CircleX, tone: "bg-red-100 text-red-950", edge: "border-l-red-600" },
 };
-const queueFilters = [
-  ["TO_PREPARE", "A separar"],
-  ["READY_FOR_PICKUP", "Prontos para retirada"],
-  ["OUT_FOR_DELIVERY", "Em entrega"],
-  ["COMPLETED", "Concluídos"],
-] as const;
+const queueFilters = ["PENDING", "TO_PREPARE", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "DELIVERED", "PICKED_UP", "COMPLETED", "CANCELED"] as const;
 const stageActions = {
   TO_PREPARE: "",
   READY_FOR_PICKUP: "Marcar pronto para retirada",
@@ -32,11 +34,9 @@ const stageActions = {
 };
 const filters = [
   { value: "", label: "Todos os pedidos" },
-  { value: "PENDING", label: states.PENDING },
-  { value: "CONFIRMED", label: states.CONFIRMED },
-  { value: "CANCELED", label: states.CANCELED },
+  { value: "CONFIRMED", label: "Todos os confirmados" },
   { value: "UNREGISTERED", label: "A lançar no sistema da loja" },
-  ...queueFilters.map(([value, label]) => ({ value, label })),
+  ...queueFilters.map(value => ({ value, label: stages[value].label })),
 ];
 const paymentFilters = [
   { value: "", label: "Qualquer pagamento" },
@@ -52,14 +52,15 @@ export default async function OrdersPage({ searchParams }: {
   const query = await searchParams;
   const code = typeof query.busca === "string" ? query.busca.trim().slice(0, 30).toUpperCase() : "";
   const selected = query.estado;
-  const progress = isOrderProgress(selected) ? selected : undefined;
+  const completedFulfillment = selected === "DELIVERED" ? "DELIVERY" : selected === "PICKED_UP" ? "PICKUP" : undefined;
+  const progress = completedFulfillment ? "COMPLETED" : isOrderProgress(selected) ? selected : undefined;
   const payment = query.pagamento === "pending" || query.pagamento === "received" ? query.pagamento : undefined;
   const status = selected === "PENDING" || selected === "CANCELED" ? selected
     : selected === "UNREGISTERED" || selected === "CONFIRMED" || progress || payment ? "CONFIRMED" : undefined;
   const [orders, site] = await Promise.all([
     prisma.catalogOrder.findMany({
       where: {
-        status, progress, registered: selected === "UNREGISTERED" ? false : undefined,
+        status, progress, fulfillment: completedFulfillment, registered: selected === "UNREGISTERED" ? false : undefined,
         AND: payment === "pending" ? { status: "CONFIRMED", paidAt: null }
           : payment === "received" ? { paidAt: { not: null } } : undefined,
         ...(code ? { code: { contains: code } } : {}),
@@ -73,16 +74,18 @@ export default async function OrdersPage({ searchParams }: {
   return (
     <AdminPage title="Pedidos" description="Localize os pedidos pelo código recebido no WhatsApp." saved={query.saved === "1"}>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
-      <section className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4" aria-label="Fila de separação">
-        <h2 className="text-lg font-bold">Fila de separação</h2>
+      <section className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4" aria-label="Etapas dos pedidos">
+        <h2 className="text-lg font-bold">Etapas dos pedidos</h2>
         <nav className="flex flex-wrap items-center gap-2" aria-label="Etapas dos pedidos">
-          {queueFilters.map(([value, label]) => (
-            <Link key={value} href={"/admin/pedidos?estado=" + value} aria-current={progress === value ? "page" : undefined}
-              className={"rounded-md px-3 py-2 text-sm font-semibold " + (progress === value ? "bg-brand-dark text-white" : "bg-neutral-100 text-brand-dark hover:bg-brand/20")}>
-              {label}
-            </Link>
-          ))}
-          {progress && <Link href="/admin/pedidos" className="px-2 text-sm underline">Todos os pedidos</Link>}
+          {queueFilters.map(value => {
+            const { label, icon: Icon, tone } = stages[value];
+            return <Link key={value} href={"/admin/pedidos?estado=" + value} aria-current={selected === value ? "page" : undefined}
+              className={cn("inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:ring-1 hover:ring-current",
+                tone, selected === value && "ring-2 ring-current")}>
+              <Icon className="size-4" aria-hidden />{label}
+            </Link>;
+          })}
+          {selected && <Link href="/admin/pedidos" className="px-2 text-sm underline">Todos os pedidos</Link>}
         </nav>
       </section>
       <form action="/admin/pedidos" className="grid items-end gap-3 rounded-xl border border-neutral-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
@@ -94,21 +97,30 @@ export default async function OrdersPage({ searchParams }: {
       {!orders.length && <Alert>Nenhum pedido encontrado.</Alert>}
       {orders.map(order => {
         const next = order.status === "CONFIRMED" ? nextOrderProgress(order.fulfillment, order.progress) : null;
-        return <details key={order.id} open={Boolean(code || progress) || undefined} className="rounded-xl border border-neutral-200 bg-white p-4 sm:p-5">
-          <summary className="cursor-pointer font-semibold">
-            {order.code} · {states[order.status]}
-            {order.status === "CONFIRMED" && <span className="ml-2 inline-block rounded-md bg-brand/15 px-2 py-0.5 text-xs">{orderProgressLabels[order.progress]}</span>}
+        const stage = order.status !== "CONFIRMED" ? order.status
+          : order.progress === "COMPLETED" ? (order.fulfillment === "DELIVERY" ? "DELIVERED" : "PICKED_UP") : order.progress;
+        const { label, icon: StatusIcon, tone, edge } = stages[stage];
+        return <details key={order.id} open={Boolean(code || progress) || undefined}
+          className={cn("group rounded-xl border border-l-4 border-neutral-200 bg-white p-4 sm:p-5", edge)}>
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-2 font-semibold [&::-webkit-details-marker]:hidden">
+            <span className="text-sm tabular-nums">{order.code}</span>
+            <span className={cn("inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs", tone)}>
+              <StatusIcon className="size-4" aria-hidden />{label}
+            </span>
             {order.status === "CONFIRMED" && (
-              <span className={"ml-2 inline-block rounded-md px-2 py-0.5 text-xs " + (order.paidAt ? "bg-green-100 text-green-900" : "bg-amber-100 text-amber-900")}>
+              <span className={cn("inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs", order.paidAt ? "bg-emerald-50 text-emerald-900" : "bg-neutral-100 text-neutral-800")}>
+                <CircleDollarSign className="size-3.5" aria-hidden />
                 {order.paidAt ? "Pago" : "Pagamento pendente"}
               </span>
             )}
-            <span className="text-sm font-normal text-neutral-600"> · {dateFormat.format(order.createdAt)}</span>
+            <time className="ml-auto text-sm font-normal tabular-nums text-neutral-600" dateTime={order.createdAt.toISOString()}>{dateFormat.format(order.createdAt)}</time>
+            <ChevronDown className="size-4 shrink-0 text-neutral-600 group-open:rotate-180" aria-hidden />
           </summary>
           <div className="mt-4 grid gap-4">
             <p className="text-sm">
               {order.fulfillment === "PICKUP" ? "Retirada no balcão" : order.region ? "Entrega · " + order.region : "Entrega"}
               {" · " + orderPaymentLabel(order.payment, order.installments, order.total)}
+              {order.minimumInstallment != null && (" · Parcela mínima de " + money(order.minimumInstallment))}
               {order.status === "CONFIRMED" && (order.registered ? " · Registrado no sistema da loja" : " · A lançar no sistema da loja")}
               {order.status === "CANCELED" && order.registered && " · Registrado na loja — confira o estorno"}
             </p>
@@ -156,6 +168,7 @@ export default async function OrdersPage({ searchParams }: {
                 <CopyText label="Copiar confirmação" value={[
                   "*Pedido " + order.code + " confirmado — Carro & Casa*",
                   "*Total* " + money(order.total ?? 0) + " · " + orderPaymentLabel(order.payment, order.installments, order.total),
+                  order.minimumInstallment != null ? "*Parcela mínima* " + money(order.minimumInstallment) : "",
                   order.fulfillment === "PICKUP" ? "*Retirada no balcão* " + (site.address ?? "") : "*Recebimento* Entrega conforme combinado.",
                   order.leadTime ? "*Prazo* " + order.leadTime : "",
                   "Obrigado pelo pedido!",
@@ -165,7 +178,9 @@ export default async function OrdersPage({ searchParams }: {
                   <input type="hidden" name="progress" value={order.progress} />
                   <input type="hidden" name="filter" value={progress ?? ""} />
                   <input type="hidden" name="code" value={code} />
-                  <Button type="submit" variant="secondary">{stageActions[next]}</Button>
+                  <Button type="submit" variant="secondary">{next === "COMPLETED"
+                    ? order.fulfillment === "DELIVERY" ? "Marcar como entregue" : "Marcar como retirado"
+                    : stageActions[next]}</Button>
                 </form>}
                 <form action={recordPaymentAction}>
                   <input type="hidden" name="id" value={order.id} />

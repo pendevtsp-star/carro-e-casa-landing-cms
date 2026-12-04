@@ -12,7 +12,7 @@ async function main() {
   if (!password) throw new Error("Defina CATALOG_PREVIEW_PASSWORD para a conta de teste.");
 
   const settings = {
-    enabled: true, pixEnabled: true, cardEnabled: true, installmentsEnabled: true, maxInstallments: 6, pixRate: 500, cardRate: 200,
+    enabled: true, pixEnabled: true, debitEnabled: true, cardEnabled: true, installmentsEnabled: true, maxInstallments: 6, minimumInstallment: 5000, pixRate: 500, cardRate: 200,
     pickupLeadTime: "Até 1 hora após a confirmação",
     deliveryLeadTime: "Até 1 dia útil após a confirmação",
   };

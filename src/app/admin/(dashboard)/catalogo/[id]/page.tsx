@@ -1,11 +1,11 @@
 
-import { ProductPhoto } from "@/components/catalog/product-photo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { saveCatalogProduct } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { Alert } from "@/components/admin/alert";
 import { CatalogKitFields } from "@/components/admin/catalog-kit-fields";
+import { CatalogPhotoRemoval } from "@/components/admin/catalog-photo-removal";
 import { PromotionFields } from "@/components/admin/promotion-fields";
 import { FormCheckbox, FormFile, FormInput, FormSelect, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
@@ -59,35 +59,17 @@ export default async function ProductEditor({ params, searchParams }: {
         <fieldset className="grid items-start gap-4 rounded-lg border border-neutral-200 p-4 sm:col-span-2">
           <legend className="px-1 text-base font-bold">Fotos do produto</legend>
           <p className="text-sm text-neutral-700">Até {maxCatalogPhotos} fotos por item, incluindo a capa. Limite de {maxCatalogUploadMb} MB por envio.</p>
-          {product && (
-            <div className="flex items-center gap-3">
-              <ProductPhoto imageUrl={product.imageUrl} alt={product.name} width={64} height={64} className="size-16 rounded-md object-cover" />
-              <span className="text-sm text-neutral-700">{product.imageUrl ? "Capa atual" : "Sem foto cadastrada"}</span>
-            </div>
-          )}
+          {product && <CatalogPhotoRemoval key={JSON.stringify([product.imageUrl, ...product.galleryImageUrls])}
+            id={product.id} cover={product.imageUrl} gallery={product.galleryImageUrls} />}
           {product?.photoReference && <a href={product.photoReference} target="_blank" rel="noreferrer" className="w-fit text-sm font-bold underline">Consultar referência do fabricante</a>}
           {product?.inventoryQuantity != null && !product.photoReference && <a href={"https://www.google.com/search?" + new URLSearchParams({ tbm: "isch", q: product.name })} target="_blank" rel="noreferrer" className="w-fit text-sm font-bold underline">Buscar imagens deste item</a>}
           <div className="grid items-start gap-4 md:grid-cols-2">
-            <FormSelect label="Capa da biblioteca" name="imageUrl" options={assets} defaultValue={product?.imageUrl} />
+            <FormSelect key={product?.imageUrl || "sem-capa"} label="Capa da biblioteca" name="imageUrl"
+              options={product?.imageUrl ? assets.filter(asset => asset.value) : assets} defaultValue={product?.imageUrl} />
             <FormFile label="Enviar foto de capa" name="file" accept="image/jpeg,image/png,image/webp,image/avif" />
             <FormSelect label="Adicionar foto da biblioteca" name="galleryLibrary" options={assets} />
             <FormFile label="Enviar fotos adicionais" name="galleryFiles" accept="image/jpeg,image/png,image/webp,image/avif" multiple />
           </div>
-          {Boolean(product?.galleryImageUrls.length) && (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {product?.galleryImageUrls.map((url, index) => (
-                <li key={url} className="grid gap-2 rounded-lg border border-neutral-200 p-2">
-                  <div className="relative aspect-square overflow-hidden rounded-md bg-neutral-100">
-                    <ProductPhoto imageUrl={url} alt={"Foto adicional " + (index + 1)} fill sizes="(max-width: 640px) 40vw, 180px" className="object-contain" />
-                  </div>
-                  <label className="flex min-h-9 items-center gap-2 text-sm">
-                    <input type="checkbox" name="removeGalleryPhoto" value={url} className="size-4 accent-brand" />
-                    Remover foto {index + 1}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
         </fieldset>
         <CatalogKitFields existingKind={product ? (product.isKit ? "kit" : "product") : null} products={products}
           initial={product?.components ?? []} stock={product?.stock ?? 0} />
