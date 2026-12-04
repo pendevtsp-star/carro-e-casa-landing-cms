@@ -209,16 +209,19 @@ export function orderMessage(code: string, quote: Quote, contact: { name: string
   const items = quote.lines.map(item =>
     `${item.quantity} × [Cód. ${item.code}] ${item.name} — ${money(item.quantity * item.unitPrice)}`,
   );
-  return [
-    "*Pedido " + code + " — Carro & Casa*",
-    "*Itens*\n" + items.join("\n"),
-    "*Valores*\n" + quoteAmounts(quote),
-    "*Recebimento* " + (quote.fulfillment === "PICKUP" ? "Retirada no balcão" : "Entrega"),
+  const details = [
+    quote.fulfillment === "PICKUP" ? "🏬 *Retirada no balcão*" : "🚚 *Entrega*",
+    contact.address ? "*Endereço* " + contact.address : "",
     "*Prazo* " + (quote.leadTime ?? "A combinar antes da confirmação"),
     "*Pagamento* " + orderPaymentLabel(quote.payment, quote.installments, quote.total),
     "*Contato* " + contact.name + " — " + contact.phone,
-    contact.address ? "*Endereço* " + contact.address : "",
-    contact.fiscal ?? "",
-    "\nAguardo a confirmação da loja.",
-  ].filter(Boolean).join("\n\n");
+  ].filter(Boolean).join("\n");
+  const sections = [
+    "🛍️ *Carro & Casa*\n*Pedido " + code + "*",
+    "📦 *Itens do pedido*\n" + items.join("\n"),
+    "🧾 *Resumo de valores*\n" + quoteAmounts(quote),
+    details,
+    contact.fiscal ? "🏢 " + contact.fiscal : "",
+  ];
+  return sections.filter(Boolean).join("\n\n----------------\n\n") + "\n\n_Aguardo a confirmação da loja._";
 }

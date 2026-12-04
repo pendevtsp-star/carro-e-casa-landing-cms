@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
 import { cancelCatalogOrder, confirmCatalogOrder, findActiveCatalogCoupon, quoteCatalog, submitCatalogOrder } from "../src/lib/catalog-orders";
 import { deliveryKey, merchandiseTotal, money, orderMessage, paymentOptions } from "../src/lib/catalog";
+import { companyMessage } from "../src/lib/catalog-buyers";
+import { buildWhatsappUrl } from "../src/lib/utils";
 
 async function main() {
   const database = new URL(process.env.DATABASE_URL ?? "");
@@ -53,10 +55,27 @@ async function main() {
     const request = { ...input, couponCode: percent.toLowerCase() };
     const { quote } = await quoteCatalog(request);
     const savings = Math.round(merchandiseTotal(base) / 10);
+    const total = merchandiseTotal(base) - savings + 1200;
     assert.equal(quote.couponDiscount, savings);
-    assert.equal(quote.total, merchandiseTotal(base) - savings + 1200);
-    assert.ok(orderMessage("CC-TEST", quote, { name: "Cliente fictício", phone: "(82) 99999-9999" })
-      .includes("Cupom " + percent + " −" + money(savings)));
+    assert.equal(quote.total, total);
+    const contact = { name: "Cliente fictício", phone: "(82) 99999-9999" };
+    const message = orderMessage("CC-TEST", quote, {
+      ...contact,
+      address: "Rua de teste, 12",
+      fiscal: companyMessage({ name: "Empresa fictícia", cnpj: "12ABC34501DE35", delivery: "EMAIL", email: "nota@example.test" }),
+    });
+    const sections = message.split("\n\n----------------\n\n");
+    assert.deepEqual(sections.map(section => section.split("\n")[0]), [
+      "🛍️ *Carro & Casa*", "📦 *Itens do pedido*", "🧾 *Resumo de valores*", "🚚 *Entrega*", "🏢 *Compra em nome de empresa*",
+    ]);
+    assert.ok(sections[2].includes("Cupom " + percent + " −" + money(savings)));
+    assert.ok(sections[2].includes("Entrega " + money(1200)));
+    assert.ok(sections[2].includes("*Total " + money(total) + "*"));
+    assert.ok(sections[3].includes("*Endereço* Rua de teste, 12"));
+    assert.match(sections[4], /CNPJ 12\.ABC\.345\/01DE-35[\s\S]*nota@example\.test/);
+    const link = buildWhatsappUrl("5582900000000", message);
+    assert.ok(link.length < 2000);
+    assert.equal(new URL(link).searchParams.get("text"), message);
 
     const fixedQuote = (await quoteCatalog({ ...input, couponCode: fixed })).quote;
     assert.equal(fixedQuote.couponDiscount, merchandiseTotal(base));
@@ -67,10 +86,10 @@ async function main() {
     const open = (await quoteCatalog(external)).quote;
     assert.equal(open.total, null);
     assert.equal(merchandiseTotal(open), merchandiseTotal(base) - savings);
+    assert.match(orderMessage("CC-TEST", open, contact), /Entrega a combinar/);
     const accepted = { ...external, requestId, acceptedKey: open.key };
     const order = await submitCatalogOrder(accepted);
     assert.ok(order.code);
-    const contact = { name: "Cliente fictício", phone: "(82) 99999-9999" };
     const itemText = `2 × [Cód. ${internalCode}] ${product.name} — ${money(20000)}`;
     assert.ok(orderMessage(order.code, order.quote, contact).split("\n").includes(itemText));
 
@@ -103,6 +122,9 @@ async function main() {
     await prisma.catalogCoupon.update({ where: { code: limited }, data: { minimumAmount: minimum } });
     const allowed = (await quoteCatalog(limitedInput, buyer.phone)).quote;
     assert.equal(allowed.couponDiscount, 500);
+    const pickupMessage = orderMessage("CC-TEST", allowed, contact);
+    assert.match(pickupMessage, /🏬 \*Retirada no balcão\*/);
+    assert.doesNotMatch(pickupMessage, /Dados fiscais|Compra em nome de empresa|\*Endereço\*/);
     const attempts = [randomUUID(), randomUUID()];
     requestIds.push(...attempts);
     const results = await Promise.allSettled(attempts.map(requestId =>
