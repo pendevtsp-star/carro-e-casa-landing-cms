@@ -32,8 +32,8 @@ export const roleLabels: Record<AdminRole, string> = {
 export const roleDescriptions: Record<AdminRole, string> = {
   owner: "Acesso completo à loja, equipe e site.",
   admin: "Administra a loja, o site e os acessos dos funcionários.",
-  seller: "Faz vendas no balcão aberto, cria orçamentos e imprime comprovantes.",
-  cashier: "Abre e fecha o caixa, registra vendas e devoluções e cria orçamentos.",
+  seller: "Faz vendas no balcão aberto, cria pedidos e orçamentos e imprime comprovantes.",
+  cashier: "Abre e fecha o caixa, registra vendas e devoluções e cria pedidos e orçamentos.",
   stock: "Confere o saldo físico, importa e exporta planilhas e imprime etiquetas.",
   editor: "Edita conteúdo da landing, marcas, categorias, FAQ e páginas.",
   media: "Gerencia biblioteca de mídia e carrossel.",
@@ -77,7 +77,7 @@ export function canAccessAdminPath(access: AdminAccess | string | null | undefin
   if (href === "/admin") return true;
   if (href === "/admin/catalogo" || href.startsWith("/admin/catalogo/")) return can(access, "manageCatalog");
   if (href.startsWith("/admin/operacao/")) {
-    if (/^\/admin\/operacao\/(balcao|orcamentos|clientes)(?:\/|$)/.test(href)) return can(access, "operateCounter");
+    if (/^\/admin\/operacao\/(balcao|orcamentos|pedidos-venda|clientes)(?:\/|$)/.test(href)) return can(access, "operateCounter");
     if (/^\/admin\/operacao\/caixa(?:\/|$)/.test(href)) return can(access, "manageCash");
     if (/^\/admin\/operacao\/(estoque|entradas)(?:\/|$)/.test(href)) return can(access, "manageStock");
     return can(access, "manageStore");

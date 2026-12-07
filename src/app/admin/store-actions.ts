@@ -13,7 +13,7 @@ import { storePayments } from "@/lib/store-labels";
 import { closeStoreCash, openStoreCash, recordCounterSale, returnCounterSale } from "@/lib/store-operations";
 import { maxPhysicalStock, savePhysicalCounts, StoreError } from "@/lib/store-stock";
 import { calculatePricing, parsePricingPercentage } from "@/lib/store-pricing";
-import { cancelStoreQuote, quoteExpired, saveStoreQuote } from "@/lib/store-quotes";
+import { cancelStoreQuote, orderPath, quoteExpired, reserveStoreQuote, saveStoreQuote } from "@/lib/store-quotes";
 import { formString } from "@/lib/utils";
 
 const cashPage = "/admin/operacao/caixa";
@@ -49,6 +49,8 @@ function refreshStore() {
   revalidatePath(stockPage);
   revalidatePath("/admin/operacao/saude");
   revalidatePath("/admin/operacao/clientes");
+  revalidatePath(orderPath, "layout");
+  revalidatePath("/admin/operacao/relatorios");
   revalidatePath("/admin/catalogo", "layout");
   revalidatePath("/admin/pedidos");
   revalidatePath("/loja", "layout");
@@ -190,16 +192,18 @@ const printPage = "/admin/operacao/impressao";
 export async function saveQuoteAction(_state: Result, form: FormData): Promise<Result> {
   const operator = await requireCapability("operateCounter");
   let savedId: string;
+  const reserve = formString(form, "reserve") === "1";
   try {
     const phone = phoneDigits(formString(form, "phone"));
     if (phone && !/^\d{10,11}$/.test(phone)) throw new StoreError("Informe o telefone com DDD.");
-    const date = formString(form, "validUntil");
+    const date = reserve ? "" : formString(form, "validUntil");
     const validUntil = date ? new Date(z.iso.date().parse(date) + "T00:00:00.000Z") : null;
     if (quoteExpired(validUntil)) throw new StoreError("Informe uma validade de hoje em diante.");
     const quoteId = formString(form, "quoteId");
     const quote = await saveStoreQuote({
       id: quoteId ? id.parse(quoteId) : undefined,
       expectedVersion: quoteId ? z.iso.datetime().parse(formString(form, "quoteVersion")) : undefined,
+      reserve,
       requestId: z.uuid().parse(formString(form, "requestId")),
       items: cart.parse(JSON.parse(formString(form, "items") || "[]")),
       customer: z.string().trim().max(120).parse(formString(form, "customer")) || null,
@@ -214,13 +218,29 @@ export async function saveQuoteAction(_state: Result, form: FormData): Promise<R
     return { error: message(error) };
   }
   revalidatePath(quotePage);
-  redirect(quotePage + "/" + savedId + "?saved=1");
+  if (reserve) refreshStore();
+  redirect((reserve ? orderPath : quotePage) + "/" + savedId + "?saved=1");
+}
+
+export async function reserveQuoteAction(_state: Result, form: FormData): Promise<Result> {
+  await requireCapability("operateCounter");
+  let savedId: string;
+  try {
+    const quote = await reserveStoreQuote(id.parse(formString(form, "quoteId")), z.iso.datetime().parse(formString(form, "quoteVersion")));
+    savedId = quote.id;
+  } catch (error) {
+    return { error: message(error) };
+  }
+  refreshStore();
+  revalidatePath(quotePage, "layout");
+  redirect(orderPath + "/" + savedId + "?saved=1");
 }
 
 export async function cancelQuoteAction(_state: Result, form: FormData): Promise<Result> {
   await requireCapability("operateCounter");
   try {
-    await cancelStoreQuote(id.parse(formString(form, "quoteId")), z.iso.datetime().parse(formString(form, "quoteVersion")));
+    const released = await cancelStoreQuote(id.parse(formString(form, "quoteId")), z.iso.datetime().parse(formString(form, "quoteVersion")));
+    if (released) refreshStore();
   } catch (error) {
     return { error: message(error) };
   }

@@ -10,7 +10,7 @@ import { displayDay, purchasesPath } from "@/lib/store-finance";
 import { purchaseNumber } from "@/lib/store-purchases";
 import { saleNumber, storeDateTime, storePaymentLabels } from "@/lib/store-labels";
 import { quoteDay } from "@/lib/store-quote-view";
-import { quoteNumber, quoteStatus } from "@/lib/store-quotes";
+import { orderPath, quoteNumber, quoteStatus } from "@/lib/store-quotes";
 import { getStoreReceiptSettings } from "@/lib/store-receipts";
 
 type Settings = Awaited<ReturnType<typeof getStoreReceiptSettings>>;
@@ -102,8 +102,9 @@ export default async function PrintStoreDocument({ params }: { params: Promise<{
     const quote = await prisma.storeQuote.findUnique({ where: { id }, include: { lines: true, sale: { select: { id: true } } } });
     if (!quote) notFound();
     const settings = await getStoreReceiptSettings();
-    return <Document settings={settings} title={"Orçamento " + quoteNumber(quote.number)} subtitle={storeDateTime.format(quote.createdAt) + " · " + quoteStatus(quote)}
-      back={"/admin/operacao/orcamentos/" + id} thermal={false}>
+    return <Document settings={settings} title={(quote.reservedAt ? "Pedido " : "Orçamento ") + quoteNumber(quote.number, quote.reservedAt)}
+      subtitle={storeDateTime.format(quote.reservedAt ?? quote.createdAt) + " · " + quoteStatus(quote)}
+      back={(quote.reservedAt ? orderPath : "/admin/operacao/orcamentos") + "/" + id} thermal={false}>
       {quote.customer && <p>Cliente {quote.customer}</p>}
       {quote.phone && <p>Telefone {formatPhone(quote.phone)}</p>}
       {quote.validUntil && <p>Válido até {quoteDay(quote.validUntil)}</p>}
@@ -114,14 +115,16 @@ export default async function PrintStoreDocument({ params }: { params: Promise<{
     </Document>;
   }
   if (tipo !== "venda") notFound();
-  const sale = await prisma.storeSale.findUnique({ where: { id }, include: { lines: true, quote: { select: { number: true, customer: true } } } });
+  const sale = await prisma.storeSale.findUnique({
+    where: { id }, include: { lines: true, quote: { select: { number: true, customer: true, reservedAt: true } } },
+  });
   if (!sale) notFound();
   const settings = await getStoreReceiptSettings();
   return <Document settings={settings} title="Comprovante não fiscal" subtitle={saleNumber(sale.number) + " · " + storeDateTime.format(sale.createdAt)}
     back={"/admin/operacao/balcao?venda=" + id} thermal>
     {sale.returnedAt && <p className="mb-2 text-center text-sm font-bold">Venda devolvida</p>}
     {(sale.customerName || sale.quote?.customer) && <p className="text-xs">Cliente {sale.customerName || sale.quote?.customer}</p>}
-    {sale.quote && <p className="text-xs">Orçamento {quoteNumber(sale.quote.number)}</p>}
+    {sale.quote && <p className="text-xs">{sale.quote.reservedAt ? "Pedido" : "Orçamento"} {quoteNumber(sale.quote.number, sale.quote.reservedAt)}</p>}
     {settings.showSeller && <p className="mb-2 text-xs">Atendimento {sale.soldBy}</p>}
     <Items lines={sale.lines} showCode={settings.showCode} />
     <Amounts {...sale} />

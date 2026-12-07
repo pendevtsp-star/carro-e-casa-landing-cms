@@ -3,25 +3,22 @@ import { catalogSettings } from "@/lib/catalog-data";
 import { availableCreditInstallments, maxOrderCents, normalizeRegion, stockRequirements } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { saleNumber, storePayments, type StorePaymentOption } from "@/lib/store-labels";
-import { lockQuote, productComponents, quoteExpired } from "@/lib/store-quotes";
-import { moveCounterStock, StoreError } from "@/lib/store-stock";
-import { z } from "zod";
-
-const savedComponents = z.array(z.object({ id: z.string(), name: z.string(), quantity: z.number().int().positive() }));
+import { lockQuote, productComponents, quoteExpired, savedComponents } from "@/lib/store-quotes";
+import { moveCounterStock, physicalAvailable, StoreError } from "@/lib/store-stock";
 
 const counterProductSelect = {
-  id: true, code: true, barcode: true, name: true, price: true, physicalStock: true, inventoryUnit: true, isKit: true,
+  id: true, code: true, barcode: true, name: true, price: true, physicalStock: true, reservedStock: true, inventoryUnit: true, isKit: true,
   components: { select: { quantity: true, product: { select: {
-    id: true, name: true, physicalStock: true, archivedAt: true,
+    id: true, name: true, physicalStock: true, reservedStock: true, archivedAt: true,
   } } } },
 } satisfies Prisma.CatalogProductSelect;
 
 type CounterProduct = Prisma.CatalogProductGetPayload<{ select: typeof counterProductSelect }>;
 
 function counterAvailable(product: CounterProduct) {
-  if (!product.isKit) return product.physicalStock;
+  if (!product.isKit) return physicalAvailable(product);
   return product.components.reduce((available, part) => Math.min(available,
-    part.product.archivedAt ? 0 : Math.floor((part.product.physicalStock ?? 0) / part.quantity)),
+    part.product.archivedAt ? 0 : Math.floor((physicalAvailable(part.product) ?? 0) / part.quantity)),
   product.components.length ? Infinity : 0);
 }
 
@@ -131,15 +128,19 @@ export async function recordCounterSale(input: CounterInput, operator: string) {
     const quote = input.quoteId ? await tx.storeQuote.findUniqueOrThrow({
       where: { id: input.quoteId }, include: { lines: true, sale: { select: { id: true } } },
     }) : null;
-    if (quote && (quote.sale || quote.canceledAt || quoteExpired(quote.validUntil) || quote.updatedAt.toISOString() !== input.quoteVersion)) {
-      throw new StoreError("Confira o orçamento. Ele pode ter sido alterado, cancelado, vencido ou já convertido.");
+    if (quote && (quote.sale || quote.canceledAt || (!quote.reservedAt && quoteExpired(quote.validUntil)) || quote.updatedAt.toISOString() !== input.quoteVersion)) {
+      throw new StoreError(quote.reservedAt ? "O pedido mudou. Abra a versão atual para continuar."
+        : "Confira o orçamento. Ele pode ter sido alterado, cancelado, vencido ou já convertido.");
     }
     const quotationLines = new Map(quote?.lines.map(line => [line.productId, line]));
     const items = quote ? quote.lines.map(line => ({ id: line.productId, quantity: line.quantity, expectedPrice: line.unitPrice })) : input.items;
-    const products = await tx.catalogProduct.findMany({
+    const products = quote?.reservedAt ? [] : await tx.catalogProduct.findMany({
       where: { id: { in: items.map(item => item.id) }, archivedAt: null }, select: counterProductSelect,
     });
-    const lines = items.map(item => {
+    const lines = quote?.reservedAt ? quote.lines.map(line => ({
+      productId: line.productId, code: line.code, name: line.name, quantity: line.quantity,
+      unitPrice: line.unitPrice, components: savedComponents.parse(line.components),
+    })) : items.map(item => {
       const product = products.find(product => product.id === item.id);
       if (!product) throw new StoreError("Um item foi retirado. Confira os produtos da venda.");
       if (!quote && item.expectedPrice !== product.price) throw new StoreError("O preço mudou para " + product.name + ". Adicione o item novamente.");
@@ -169,10 +170,11 @@ export async function recordCounterSale(input: CounterInput, operator: string) {
     if (input.installments && (!settings || input.payment !== "CREDIT" || input.installments > availableCreditInstallments(total, settings))) {
       throw new StoreError("Confira o número de parcelas disponível para esta venda.");
     }
-    const customer = input.customerId ? await tx.storeCustomer.findUnique({
-      where: { id: input.customerId }, select: { id: true, name: true },
+    const customerId = quote?.reservedAt ? undefined : input.customerId;
+    const customer = customerId ? await tx.storeCustomer.findUnique({
+      where: { id: customerId }, select: { id: true, name: true },
     }) : null;
-    if (input.customerId && !customer) throw new StoreError("Selecione novamente o cliente da venda.");
+    if (customerId && !customer) throw new StoreError("Selecione novamente o cliente da venda.");
     const sale = await tx.storeSale.create({
       data: {
         customerId: customer?.id, customerName: customer?.name ?? quote?.customer,
@@ -183,7 +185,7 @@ export async function recordCounterSale(input: CounterInput, operator: string) {
     });
     await moveCounterStock(tx, stockRequirements(lines), {
       kind: "COUNTER_SALE", reference: saleNumber(sale.number), operator,
-    });
+    }, Boolean(quote?.reservedAt));
     return sale;
   });
 }

@@ -10,6 +10,7 @@ import { requireCapability } from "@/lib/admin-auth";
 import { installmentLabel, money } from "@/lib/catalog";
 import { accountsPath, displayDay, reportsPath, settlementMethods } from "@/lib/store-finance";
 import { storeDateTime } from "@/lib/store-labels";
+import { itemSalesPath } from "@/lib/store-item-sales";
 import { financeReport, reportFilters, reportViews, salesReport, type ReportFilters } from "@/lib/store-reports";
 import { reportPayments } from "@/lib/store-sales";
 
@@ -131,6 +132,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {Object.entries(reportViews).map(([value, label]) => <Button key={value}
         href={reportsPath + "?" + new URLSearchParams({ visao: value, mes: filters.month })}
         variant={filters.view === value ? "dark" : "secondary"}>{label}</Button>)}
+      <Button href={itemSalesPath} variant="secondary">Vendas por item</Button>
     </nav>
     <section className={adminPanel + " border-indigo-200 bg-indigo-50/60"}>
       <AdminSectionTitle tone="indigo" icon={CalendarDays}>{reportViews[filters.view]}</AdminSectionTitle>

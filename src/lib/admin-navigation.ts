@@ -16,6 +16,7 @@ const groups: { label: string; icon: LucideIcon; items: NavItem[] }[] = [
     { label: "Clientes", section: "Atendimento", href: "/admin/operacao/clientes", icon: Users },
     { label: "Caixa", section: "Atendimento", href: "/admin/operacao/caixa", icon: Wallet },
     { label: "Orçamentos", section: "Atendimento", href: "/admin/operacao/orcamentos", icon: FileText },
+    { label: "Pedidos de venda", section: "Atendimento", href: "/admin/operacao/pedidos-venda", icon: ClipboardList },
     { label: "Estoque físico", section: "Estoque e preços", href: "/admin/operacao/estoque", icon: Package },
     { label: "Entrada de mercadoria", section: "Estoque e preços", href: "/admin/operacao/entradas", icon: Truck },
     { label: "Markup", section: "Estoque e preços", href: "/admin/operacao/markup", icon: Calculator },

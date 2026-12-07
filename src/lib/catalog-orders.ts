@@ -5,7 +5,7 @@ import { prepareOrderBuyer } from "@/lib/catalog-customers";
 import { buyerSchema } from "@/lib/catalog-buyers";
 import { couponMinimumMessage, couponSavings, couponValidity, isCouponCode, maxCouponCodeLength, normalizeCouponCode, type Coupon } from "@/lib/catalog-coupons";
 import { prisma } from "@/lib/prisma";
-import { onlineAvailable } from "@/lib/store-stock";
+import { lockProductBalance, onlineAvailable, physicalAvailable } from "@/lib/store-stock";
 import { catalogSettings, productInclude, publicProduct } from "@/lib/catalog-data";
 import {
   availableCreditInstallments, brazilStates, catalogPayments, deliveryKey, estimatedLeadTime, maxCardInstallments, maxCartLines, maxOrderCents, maxQuantity, merchandiseTotal, money, nextOrderProgress, paymentOptions,
@@ -241,6 +241,11 @@ export async function confirmCatalogOrder(id: string, agreedFee: number | null, 
       quantity: line.quantity, components: componentsSchema.parse(line.components),
     })));
     for (const component of needs) {
+      const balance = await lockProductBalance(tx, component.id);
+      const available = balance && physicalAvailable(balance);
+      if (typeof available === "number" && available < component.quantity) {
+        throw new CatalogError("Saldo insuficiente para " + component.name + ".");
+      }
       const [stock] = await tx.catalogProduct.updateManyAndReturn({
         where: {
           id: component.id, stock: { gte: component.quantity }, active: true, archivedAt: null, isKit: false,

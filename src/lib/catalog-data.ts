@@ -25,7 +25,7 @@ export const catalogEnabled = cache(async () => {
 });
 
 export const productInclude = {
-  components: { include: { product: { select: { active: true, archivedAt: true, stock: true, physicalStock: true, name: true } } } },
+  components: { include: { product: { select: { active: true, archivedAt: true, stock: true, physicalStock: true, reservedStock: true, name: true } } } },
   categoryRecord: { select: { pixRate: true, cardRate: true, paymentPromotionStack: true } },
 } satisfies Prisma.CatalogProductInclude;
 

@@ -291,6 +291,7 @@ model CatalogProduct {
   barcode        String?               @unique
   inventoryUnit  String                @default("UN")
   physicalStock  Int?
+  reservedStock  Int                   @default(0)
   stockMovements StoreStockMovement[]
   price          Int
   stock          Int                   @default(0)
@@ -693,6 +694,7 @@ model StoreQuote {
   updatedAt   DateTime         @updatedAt
   createdBy   String
   canceledAt  DateTime?
+  reservedAt  DateTime?
   sale        StoreSale?
   lines       StoreQuoteLine[]
 

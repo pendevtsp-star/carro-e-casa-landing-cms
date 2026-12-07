@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Check, FileText, Package, Printer, ScanBarcode, ShoppingBag, Users, Wallet } from "lucide-react";
+import { Check, ClipboardList, FileText, Package, Printer, ScanBarcode, ShoppingBag, Users, Wallet } from "lucide-react";
 import { Notification } from "@/components/admin/toast";
 import { Alert } from "@/components/admin/alert";
 import { adminPanel } from "@/components/admin/admin-controls";
@@ -14,7 +14,7 @@ import { money } from "@/lib/catalog";
 import { catalogSettings } from "@/lib/catalog-data";
 import { prisma } from "@/lib/prisma";
 import { saleNumber, storePaymentLabels } from "@/lib/store-labels";
-import { quoteNumber, quoteStatus } from "@/lib/store-quotes";
+import { orderPath, quoteNumber, quoteStatus } from "@/lib/store-quotes";
 import { quoteDraft } from "@/lib/store-quote-view";
 
 export default async function CounterPage({ searchParams }: { searchParams: Promise<{ venda?: string; orcamento?: string }> }) {
@@ -28,7 +28,8 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
     typeof orcamento === "string" && /^[a-z0-9]{1,64}$/i.test(orcamento)
       ? prisma.storeQuote.findUnique({ where: { id: orcamento }, include: { lines: true, sale: { select: { id: true } } } }) : null,
   ]);
-  const usableQuote = quote && quoteStatus(quote) === "Em aberto" ? quote : null;
+  const usableQuote = quote && ["Em aberto", "Reservado"].includes(quoteStatus(quote)) ? quote : null;
+  const reference = usableQuote && quoteNumber(usableQuote.number, usableQuote.reservedAt);
 
   return (
     <AdminPage title="Balcão" appearance={{ tone: "amber", icon: ScanBarcode }} description="Busque os produtos, confira a venda e registre o pagamento." actions={<>
@@ -36,6 +37,7 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
       {can(user, "manageStock") && <Button href="/admin/operacao/estoque" variant="secondary"><Package className="size-4" aria-hidden /> Estoque físico</Button>}
       {can(user, "manageOrders") && <Button href="/admin/pedidos" variant="secondary"><ShoppingBag className="size-4" aria-hidden /> Pedidos online</Button>}
       <Button href="/admin/operacao/orcamentos" variant="secondary"><FileText className="size-4" aria-hidden /> Orçamentos</Button>
+      <Button href={orderPath} variant="secondary"><ClipboardList className="size-4" aria-hidden /> Pedidos de venda</Button>
       <Button href="/admin/operacao/clientes" variant="secondary"><Users className="size-4" aria-hidden /> Clientes</Button>
       <StoreInstall />
     </>}>
@@ -49,10 +51,11 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
           <Button href={"/admin/imprimir/venda/" + sale.id} variant="secondary" className="h-9"><Printer className="size-4" aria-hidden /> Imprimir comprovante</Button>
         </span>
       </section>}
-      {orcamento && (usableQuote ? <Alert>Venda do orçamento {quoteNumber(usableQuote.number)}. Confira o pagamento para concluir.</Alert>
-        : <Notification message="Este orçamento está indisponível para venda." tone="warning" />)}
+      {orcamento && (usableQuote ? <Alert>{usableQuote.reservedAt ? "Pedido " : "Venda do orçamento "}{reference}. Confira o pagamento para concluir.</Alert>
+        : <Notification message="Este pedido ou orçamento está indisponível para venda." tone="warning" />)}
       {session && (!orcamento || usableQuote) ? <StoreCounter key={usableQuote?.updatedAt.toISOString() ?? sale?.id ?? "nova"} sessionId={session.id} requestId={randomUUID()}
         quote={usableQuote ? quoteDraft(usableQuote) : undefined}
+        customerLabel={usableQuote?.reservedAt ? usableQuote.customer ?? undefined : undefined}
         settings={{ minimumInstallment: settings.minimumInstallment, maxInstallments: settings.maxInstallments, installmentsEnabled: settings.installmentsEnabled }} />
         : !session && <section className={adminPanel}>
           <AdminSectionTitle tone="amber" icon={Wallet}>Caixa fechado</AdminSectionTitle>

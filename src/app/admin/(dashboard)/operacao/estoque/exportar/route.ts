@@ -12,7 +12,7 @@ export async function GET() {
   await requireCapability("manageStock");
   const products = await prisma.catalogProduct.findMany({
     where: { archivedAt: null, isKit: false }, orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { code: true, barcode: true, name: true, inventoryUnit: true, active: true, stock: true, physicalStock: true },
+    select: { code: true, barcode: true, name: true, inventoryUnit: true, active: true, stock: true, physicalStock: true, reservedStock: true },
   });
   const lines = [
     ["Código", "Código de barras", "Produto", "Unidade", "Quantidade", "Disponível online"],

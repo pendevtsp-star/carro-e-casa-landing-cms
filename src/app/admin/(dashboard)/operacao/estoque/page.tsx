@@ -85,7 +85,9 @@ export default async function StockPage({ searchParams }: {
                 </th>
                 <td className="p-3 tabular-nums">{product.physicalStock === null
                   ? <AdminBadge tone="amber">Sem contagem</AdminBadge>
-                  : <AdminBadge tone={product.physicalStock === 0 ? "rose" : "sky"}>{product.physicalStock}</AdminBadge>}</td>
+                  : <AdminBadge tone={product.physicalStock === 0 ? "rose" : "sky"}>{product.physicalStock}</AdminBadge>}
+                  {product.reservedStock > 0 && <p className="mt-1 text-xs font-semibold text-sky-900">{product.reservedStock} reservado(s) · {(product.physicalStock ?? 0) - product.reservedStock} livre(s)</p>}
+                </td>
                 <td className="p-3 tabular-nums">{product.active
                   ? <AdminBadge tone={onlineAvailable(product) > 0 ? "emerald" : "stone"}>{onlineAvailable(product)}</AdminBadge>
                   : <AdminBadge>Oculto</AdminBadge>}</td>
