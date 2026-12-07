@@ -17,7 +17,10 @@ export async function searchStoreCustomers(query: string) {
   const digits = term.replace(/\D/g, "");
   if (term.length < 2) return [];
   return prisma.storeCustomer.findMany({
-    where: { OR: [{ name: { contains: term, mode: "insensitive" } }, ...(digits.length >= 2 ? [{ phone: { contains: digits } }] : [])] },
+    where: { active: true, OR: [
+      { name: { contains: term, mode: "insensitive" } },
+      ...(digits.length >= 2 ? [{ phone: { contains: digits } }, { taxId: { contains: digits } }, { hiperCode: digits }] : []),
+    ] },
     select: customerSelect, orderBy: { name: "asc" }, take: 10,
   });
 }
@@ -29,12 +32,15 @@ export async function saveStoreCustomer(form: FormData) {
   const result = z.object({
     id: z.string().regex(/^[a-z0-9]{1,64}$/i).optional(),
     name: z.string().trim().min(2, "Informe o nome do cliente.").max(120),
-    phone: z.string().regex(/^[1-9]\d{9,10}$/, "Informe um telefone válido com DDD."),
+    phone: z.string().regex(/^[1-9]\d{9,10}$/, "Informe um telefone válido com DDD.").nullable(),
     email: z.email("Informe um e-mail válido.").max(254).optional(),
-  }).safeParse({ id: rawId || undefined, name: formString(form, "name"), phone: digits, email: formString(form, "email").trim() || undefined });
+  }).safeParse({ id: rawId || undefined, name: formString(form, "name"), phone: digits || null, email: formString(form, "email").trim() || undefined });
   if (!result.success) return { error: result.error.issues[0]?.message ?? "Confira os dados do cliente." };
   const { id, email, ...data } = result.data;
   try {
+    if (!id && data.phone && await prisma.storeCustomer.findFirst({ where: { phone: data.phone, active: true }, select: { id: true } })) {
+      return { error: "Já existe um cliente com este telefone. Busque o cadastro existente." };
+    }
     const customer = id
       ? await prisma.storeCustomer.update({ where: { id }, data: { ...data, email: email ?? null }, select: customerSelect })
       : await prisma.storeCustomer.create({ data: { ...data, email }, select: customerSelect });

@@ -42,7 +42,7 @@ export function StoreCustomerPicker({ dialog, onSelect }: { dialog: RefObject<HT
       {results?.length === 0 && <p className="text-sm text-stone-700">Nenhum cliente encontrado.</p>}
       {results && results.length > 0 && <ul className="grid gap-1">{results.map(customer => <li key={customer.id}>
         <button type="button" onClick={() => choose(customer)} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-left text-sm hover:bg-indigo-100">
-          <strong>{customer.name}</strong><span>{formatPhone(customer.phone)}</span>
+          <strong>{customer.name}</strong><span>{customer.phone ? formatPhone(customer.phone) : "Sem telefone"}</span>
         </button>
       </li>)}</ul>}
       <details className="rounded-xl border border-indigo-100 p-3">

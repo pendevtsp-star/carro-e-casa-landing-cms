@@ -24,7 +24,7 @@ function counterAvailable(product: CounterProduct) {
 
 export async function findCounterProducts(term: string) {
   const exact = await prisma.catalogProduct.findMany({
-    where: { archivedAt: null, OR: [{ code: { equals: term, mode: "insensitive" } }, { barcode: term }] },
+    where: { archivedAt: null, OR: [{ code: { equals: term, mode: "insensitive" } }, { barcode: term }, { hiperCode: term }] },
     select: counterProductSelect,
   });
   let products = exact;
@@ -172,7 +172,7 @@ export async function recordCounterSale(input: CounterInput, operator: string) {
     }
     const customerId = quote?.reservedAt ? undefined : input.customerId;
     const customer = customerId ? await tx.storeCustomer.findUnique({
-      where: { id: customerId }, select: { id: true, name: true },
+      where: { id: customerId, active: true }, select: { id: true, name: true },
     }) : null;
     if (customerId && !customer) throw new StoreError("Selecione novamente o cliente da venda.");
     const sale = await tx.storeSale.create({

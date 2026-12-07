@@ -228,7 +228,7 @@ export function StoreCounter(props: Props) {
         </>}
         {!quoting && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-100 bg-white p-2.5 text-sm">
           <span>{sale?.customerLabel ? <strong>{sale.customerLabel}</strong> : customer
-            ? <><strong>{customer.name}</strong> · {formatPhone(customer.phone)}</> : "Cliente não identificado"}</span>
+            ? <><strong>{customer.name}</strong>{customer.phone && " · " + formatPhone(customer.phone)}</> : "Cliente não identificado"}</span>
           {!sale?.customerLabel && <div className="flex flex-wrap gap-1">
             <button type="button" className={adminAction} onClick={() => customerDialog.current?.showModal()}>{customer ? "Trocar cliente" : "Vincular cliente"}</button>
             {customer && <button type="button" className={adminAction} onClick={() => setCustomer(null)}>Remover</button>}

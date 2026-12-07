@@ -276,6 +276,7 @@ model CatalogCategory {
 model CatalogProduct {
   id             String                @id @default(cuid())
   code           String                @unique
+  hiperCode      String?               @unique
   slug           String                @unique
   name           String
   category       String                @default("Sem categoria")
@@ -456,12 +457,17 @@ model StoreCashSession {
 model StoreCustomer {
   id        String      @id @default(cuid())
   name      String
-  phone     String      @unique
+  phone     String?
   email     String?
+  hiperCode String?     @unique
+  taxId     String?
+  active    Boolean     @default(true)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   sales     StoreSale[]
   accounts  StoreAccount[]
+
+  @@index([phone])
 }
 
 model StoreSale {

@@ -19,14 +19,17 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const term = typeof busca === "string" ? busca.trim().slice(0, 120) : "";
   const digits = term.replace(/\D/g, "");
   const where: Prisma.StoreCustomerWhereInput = term ? {
-    OR: [{ name: { contains: term, mode: "insensitive" } }, ...(digits ? [{ phone: { contains: digits } }] : [])],
+    OR: [
+      { name: { contains: term, mode: "insensitive" } },
+      ...(digits ? [{ phone: { contains: digits } }, { taxId: { contains: digits } }, { hiperCode: digits }] : []),
+    ],
   } : {};
   const total = await prisma.storeCustomer.count({ where });
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const page = typeof pagina === "string" && /^[1-9]\d{0,5}$/.test(pagina) ? Math.min(Number(pagina), pages) : 1;
   const customers = await prisma.storeCustomer.findMany({
     where, orderBy: [{ name: "asc" }, { id: "asc" }], take: pageSize, skip: (page - 1) * pageSize,
-    select: { id: true, name: true, phone: true, email: true, _count: { select: { sales: true } } },
+    select: { id: true, name: true, phone: true, email: true, active: true, hiperCode: true, _count: { select: { sales: true } } },
   });
   const link = (next: number) => path + "?" + new URLSearchParams({ busca: term, pagina: String(next) });
   return <AdminPage title="Clientes do balcão" appearance={{ tone: "indigo", icon: Users }}
@@ -39,13 +42,16 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     <section className={adminPanel}>
       <AdminSectionTitle icon={Users} tone="indigo">Clientes cadastrados</AdminSectionTitle>
       <form className="flex flex-wrap items-end gap-2" action={path}>
-        <FormInput label="Nome ou telefone" name="busca" defaultValue={term} maxLength={120} className="min-w-0 flex-1 basis-44" />
+        <FormInput label="Nome, telefone, documento ou código Hiper" name="busca" defaultValue={term} maxLength={120} className="min-w-0 flex-1 basis-44" />
         <Button type="submit" variant="secondary" className="h-11"><Search className="size-4" aria-hidden /> Buscar</Button>
         {term && <Button href={path} variant="secondary" className="h-11">Limpar</Button>}
       </form>
       {!customers.length && <p className="text-sm text-stone-700">Nenhum cliente encontrado.</p>}
       <div className="grid gap-2">{customers.map(customer => <AdminRecord key={customer.id} title={customer.name} tone="indigo"
-        meta={formatPhone(customer.phone) + " · " + customer._count.sales + (customer._count.sales === 1 ? " venda" : " vendas")}>
+        meta={[
+          customer.phone ? formatPhone(customer.phone) : "Sem telefone", customer.hiperCode && "Hiper " + customer.hiperCode,
+          !customer.active && "Inativo", customer._count.sales + (customer._count.sales === 1 ? " venda" : " vendas"),
+        ].filter(Boolean).join(" · ")}>
         <div className="max-w-lg"><StoreCustomerForm key={customer.name + customer.phone + customer.email} customer={customer} /></div>
       </AdminRecord>)}</div>
       <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="Páginas de clientes">

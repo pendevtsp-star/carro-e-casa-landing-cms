@@ -7,7 +7,7 @@ import { useAdminNotification } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 import { formatPhone } from "@/lib/catalog";
 
-export type CounterCustomer = { id: string; name: string; phone: string };
+export type CounterCustomer = { id: string; name: string; phone: string | null };
 
 export function StoreCustomerForm({ customer, onSaved }: { customer?: CounterCustomer & { email: string | null }; onSaved?: (value: CounterCustomer) => void }) {
   const [pending, start] = useTransition();
@@ -35,9 +35,9 @@ export function StoreCustomerForm({ customer, onSaved }: { customer?: CounterCus
     {customer && <input type="hidden" name="id" value={customer.id} />}
     <FormInput label="Nome" name="name" minLength={2} maxLength={120} required defaultValue={customer?.name} />
     <label className="grid gap-1.5 text-sm font-semibold">
-      Telefone com DDD
+      Telefone com DDD (opcional)
       <input type="tel" name="phone" autoComplete="tel-national" value={phone} onChange={event => setPhone(formatPhone(event.target.value))}
-        minLength={14} maxLength={15} required placeholder="(82) 99999-9999"
+        minLength={14} maxLength={15} placeholder="(82) 99999-9999"
         className="h-11 min-w-0 rounded-lg border border-line bg-white px-3 font-normal" />
     </label>
     <FormInput label="E-mail (opcional)" name="email" type="email" maxLength={254} defaultValue={customer?.email} />
