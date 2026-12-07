@@ -53,6 +53,7 @@ export default async function StockPage({ searchParams }: {
     <AdminPage title="Estoque físico" appearance={{ tone: "sky", icon: Package }} description="Confira as unidades da loja. As vendas de balcão e os pedidos online confirmados usam este saldo."
       actions={<>
         {canEditProducts && <Button href="/admin/catalogo/novo" variant="secondary"><PackagePlus className="size-4" aria-hidden /> Cadastrar produto</Button>}
+        <Button href="/admin/operacao/entradas" variant="secondary"><PackagePlus className="size-4" aria-hidden /> Receber NF-e</Button>
         <a href={stockPath + "/exportar"} download className={adminAction}><ArrowDownToLine className="size-4" aria-hidden /> Baixar planilha</a>
       </>}>
       <StoreStockImport />

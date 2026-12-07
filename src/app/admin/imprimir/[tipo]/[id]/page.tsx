@@ -103,7 +103,8 @@ export default async function PrintStoreDocument({ params }: { params: Promise<{
   return <Document settings={settings} title="Comprovante não fiscal" subtitle={saleNumber(sale.number) + " · " + storeDateTime.format(sale.createdAt)}
     back={"/admin/operacao/balcao?venda=" + id} thermal>
     {sale.returnedAt && <p className="mb-2 text-center text-sm font-bold">Venda devolvida</p>}
-    {sale.quote && <p className="text-xs">Orçamento {quoteNumber(sale.quote.number)}{sale.quote.customer && " · " + sale.quote.customer}</p>}
+    {(sale.customerName || sale.quote?.customer) && <p className="text-xs">Cliente {sale.customerName || sale.quote?.customer}</p>}
+    {sale.quote && <p className="text-xs">Orçamento {quoteNumber(sale.quote.number)}</p>}
     {settings.showSeller && <p className="mb-2 text-xs">Atendimento {sale.soldBy}</p>}
     <Items lines={sale.lines} showCode={settings.showCode} />
     <Amounts {...sale} />

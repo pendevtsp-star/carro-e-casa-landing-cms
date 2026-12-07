@@ -1,6 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { catalogSettings } from "@/lib/catalog-data";
-import { availableCreditInstallments, maxOrderCents, stockRequirements } from "@/lib/catalog";
+import { availableCreditInstallments, maxOrderCents, normalizeRegion, stockRequirements } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { saleNumber, storePayments, type StorePaymentOption } from "@/lib/store-labels";
 import { lockQuote, productComponents, quoteExpired } from "@/lib/store-quotes";
@@ -30,13 +30,25 @@ export async function findCounterProducts(term: string) {
     where: { archivedAt: null, OR: [{ code: { equals: term, mode: "insensitive" } }, { barcode: term }] },
     select: counterProductSelect,
   });
-  const products = exact.length ? exact : await prisma.catalogProduct.findMany({
-    where: { archivedAt: null, OR: [
-      { name: { contains: term, mode: "insensitive" } },
-      { code: { contains: term, mode: "insensitive" } }, { barcode: { startsWith: term } },
-    ] },
-    select: counterProductSelect, orderBy: [{ name: "asc" }, { id: "asc" }], take: 15,
-  });
+  let products = exact;
+  if (!exact.length) {
+    const normalized = normalizeRegion(term);
+    const words = normalized.split(" ").filter(Boolean).slice(0, 12);
+    if (!words.length) return { exact: false, products: [] };
+    const name = Prisma.sql`translate(lower(name), 'áàãâäéèêëíìîïóòõôöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')`;
+    const matches = words.map(word => Prisma.sql`(strpos(${name}, ${word}) > 0 OR strpos(lower(code), ${word}) > 0 OR strpos(barcode, ${word}) = 1)`);
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "CatalogProduct"
+      WHERE "archivedAt" IS NULL AND ${Prisma.join(matches, " AND ")}
+      ORDER BY CASE WHEN strpos(lower(code), ${normalized}) = 1 THEN 0
+        WHEN strpos(${name}, ${normalized}) = 1 THEN 1 ELSE 2 END, name, id LIMIT 15
+    `;
+    const ids = rows.map(row => row.id);
+    const matchesById = new Map((await prisma.catalogProduct.findMany({
+      where: { id: { in: ids }, archivedAt: null }, select: counterProductSelect,
+    })).map(product => [product.id, product]));
+    products = ids.flatMap(id => matchesById.get(id) ?? []);
+  }
   return { exact: exact.length === 1, products: products.map(product => ({
     id: product.id, code: product.code, barcode: product.barcode, name: product.name, price: product.price,
     unit: product.inventoryUnit, available: counterAvailable(product), isKit: product.isKit,
@@ -96,6 +108,7 @@ export async function closeStoreCash(id: string, countedCash: number, operator: 
 type CounterInput = {
   quoteId?: string;
   quoteVersion?: string;
+  customerId?: string;
   sessionId: string;
   requestId: string;
   payment: StorePaymentOption;
@@ -156,8 +169,13 @@ export async function recordCounterSale(input: CounterInput, operator: string) {
     if (input.installments && (!settings || input.payment !== "CREDIT" || input.installments > availableCreditInstallments(total, settings))) {
       throw new StoreError("Confira o número de parcelas disponível para esta venda.");
     }
+    const customer = input.customerId ? await tx.storeCustomer.findUnique({
+      where: { id: input.customerId }, select: { id: true, name: true },
+    }) : null;
+    if (input.customerId && !customer) throw new StoreError("Selecione novamente o cliente da venda.");
     const sale = await tx.storeSale.create({
       data: {
+        customerId: customer?.id, customerName: customer?.name ?? quote?.customer,
         cashSessionId: input.sessionId, requestId: input.requestId, soldBy: operator, payment: input.payment,
         subtotal, discount, deliveryFee, total, quoteId: quote?.id, cashReceived: input.payment === "CASH" ? input.cashReceived : null,
         installments: input.installments, lines: { create: lines },

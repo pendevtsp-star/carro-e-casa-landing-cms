@@ -430,6 +430,7 @@ enum StoreStockReason {
   COUNTER_RETURN
   ONLINE_SALE
   ONLINE_RETURN
+  GOODS_RECEIPT
 }
 
 model StoreCashSession {
@@ -445,6 +446,16 @@ model StoreCashSession {
   returns      StoreSale[] @relation("ReturnSession")
 
   @@index([openedAt])
+}
+
+model StoreCustomer {
+  id        String      @id @default(cuid())
+  name      String
+  phone     String      @unique
+  email     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  sales     StoreSale[]
 }
 
 model StoreSale {
@@ -464,6 +475,9 @@ model StoreSale {
   installments    Int?
   createdAt       DateTime          @default(now())
   soldBy          String
+  customerId      String?
+  customerName    String?
+  customer        StoreCustomer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
   returnedAt      DateTime?
   returnedBy      String?
   returnReason    String?
@@ -473,9 +487,23 @@ model StoreSale {
 
   @@index([cashSessionId, createdAt])
   @@index([returnSessionId])
+  @@index([customerId, createdAt])
   @@index([createdAt])
 }
 
+
+model StoreGoodsReceipt {
+  key           String   @id
+  number        String
+  supplier      String
+  supplierTaxId String?
+  total         Int
+  lines         Json
+  receivedBy    String
+  receivedAt    DateTime @default(now())
+
+  @@index([receivedAt])
+}
 
 model StoreReceiptSetting {
   id          String  @id @default("main")

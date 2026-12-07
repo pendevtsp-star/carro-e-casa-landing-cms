@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Check, FileText, Package, Printer, ScanBarcode, ShoppingBag, Wallet } from "lucide-react";
+import { Check, FileText, Package, Printer, ScanBarcode, ShoppingBag, Users, Wallet } from "lucide-react";
 import { Notification } from "@/components/admin/toast";
 import { Alert } from "@/components/admin/alert";
 import { adminPanel } from "@/components/admin/admin-controls";
@@ -36,13 +36,15 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
       {can(user, "manageStock") && <Button href="/admin/operacao/estoque" variant="secondary"><Package className="size-4" aria-hidden /> Estoque físico</Button>}
       {can(user, "manageOrders") && <Button href="/admin/pedidos" variant="secondary"><ShoppingBag className="size-4" aria-hidden /> Pedidos online</Button>}
       <Button href="/admin/operacao/orcamentos" variant="secondary"><FileText className="size-4" aria-hidden /> Orçamentos</Button>
+      <Button href="/admin/operacao/clientes" variant="secondary"><Users className="size-4" aria-hidden /> Clientes</Button>
       <StoreInstall />
     </>}>
       <Notification message={sale ? "Venda " + saleNumber(sale.number) + " registrada." : null} tone="success" trigger={sale?.id} />
       {sale && <section className={adminPanel + " !border-emerald-300 !bg-emerald-50"} aria-label="Comprovante da última venda">
         <span className="flex flex-wrap items-center gap-2">
           <Check className="size-4 text-emerald-800" aria-hidden /> <strong>Venda {saleNumber(sale.number)}</strong>
-          <span>{money(sale.total)} · {storePaymentLabels[sale.payment]}</span>
+          <span>{money(sale.total)} · {storePaymentLabels[sale.payment]}{sale.installments && " · " + sale.installments + " parcelas"}</span>
+          {sale.customerName && <span>· {sale.customerName}</span>}
           {sale.cashReceived !== null && <span>· Troco {money(sale.cashReceived - sale.total)}</span>}
           <Button href={"/admin/imprimir/venda/" + sale.id} variant="secondary" className="h-9"><Printer className="size-4" aria-hidden /> Imprimir comprovante</Button>
         </span>

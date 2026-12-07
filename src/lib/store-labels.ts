@@ -14,6 +14,7 @@ export const stockMovementLabels = {
   COUNTER_RETURN: "Devolução no balcão",
   ONLINE_SALE: "Pedido online confirmado",
   ONLINE_RETURN: "Retorno de pedido online",
+  GOODS_RECEIPT: "Entrada de mercadoria por NF-e",
 };
 
 export const saleNumber = (n: number) => "B-" + n.toString().padStart(6, "0");

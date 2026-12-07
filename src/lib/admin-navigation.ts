@@ -11,10 +11,13 @@ export const adminOverview: NavItem = { label: "Visão geral", href: "/admin", i
 
 const groups: { label: string; icon: LucideIcon; items: NavItem[] }[] = [
   { label: "Operação da loja", icon: ScanBarcode, items: [
+    { label: "Saúde da loja", href: "/admin/operacao/saude", icon: BarChart3 },
     { label: "Balcão", href: "/admin/operacao/balcao", icon: ScanBarcode },
+    { label: "Clientes", href: "/admin/operacao/clientes", icon: Users },
     { label: "Caixa", href: "/admin/operacao/caixa", icon: Wallet },
     { label: "Orçamentos", href: "/admin/operacao/orcamentos", icon: FileText },
     { label: "Estoque físico", href: "/admin/operacao/estoque", icon: Package },
+    { label: "Entrada de mercadoria", href: "/admin/operacao/entradas", icon: Truck },
     { label: "Markup", href: "/admin/operacao/markup", icon: Calculator },
     { label: "Impressão", href: "/admin/operacao/impressao", icon: Printer },
   ] },

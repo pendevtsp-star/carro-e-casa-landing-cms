@@ -10,7 +10,7 @@ import { CatalogError } from "@/lib/catalog-orders";
 import { prisma } from "@/lib/prisma";
 import { maxInventoryFileBytes, maxInventoryRows, readInventoryFile } from "@/lib/store-inventory-file";
 import { storePayments } from "@/lib/store-labels";
-import { closeStoreCash, findCounterProducts, openStoreCash, recordCounterSale, returnCounterSale } from "@/lib/store-operations";
+import { closeStoreCash, openStoreCash, recordCounterSale, returnCounterSale } from "@/lib/store-operations";
 import { maxPhysicalStock, savePhysicalCounts, StoreError } from "@/lib/store-stock";
 import { calculatePricing, parsePricingPercentage } from "@/lib/store-pricing";
 import { cancelStoreQuote, quoteExpired, saveStoreQuote } from "@/lib/store-quotes";
@@ -47,17 +47,13 @@ function refreshStore() {
   revalidatePath(counterPage);
   revalidatePath(cashPage);
   revalidatePath(stockPage);
+  revalidatePath("/admin/operacao/saude");
+  revalidatePath("/admin/operacao/clientes");
   revalidatePath("/admin/catalogo", "layout");
   revalidatePath("/admin/pedidos");
   revalidatePath("/loja", "layout");
   revalidatePath("/catalogo", "layout");
   revalidatePath("/");
-}
-
-export async function searchCounterAction(value: unknown) {
-  await requireCapability("operateCounter");
-  const parsed = z.string().trim().min(1).max(120).safeParse(value);
-  return parsed.success ? findCounterProducts(parsed.data) : { exact: false, products: [] };
 }
 
 export async function openCashAction(_state: Result, form: FormData): Promise<Result> {
@@ -93,6 +89,7 @@ export async function counterSaleAction(_state: Result, form: FormData): Promise
     const rawInstallments = formString(form, "installments");
     const sale = await recordCounterSale({
       items, payment, quoteId: quoteId ? id.parse(quoteId) : undefined,
+      customerId: formString(form, "customerId") ? id.parse(formString(form, "customerId")) : undefined,
       quoteVersion: quoteId ? z.iso.datetime().parse(formString(form, "quoteVersion")) : undefined,
       sessionId: id.parse(formString(form, "sessionId")),
       requestId: z.uuid().parse(formString(form, "requestId")),

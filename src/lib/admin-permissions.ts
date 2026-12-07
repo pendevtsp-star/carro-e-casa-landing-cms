@@ -77,9 +77,9 @@ export function canAccessAdminPath(access: AdminAccess | string | null | undefin
   if (href === "/admin") return true;
   if (href === "/admin/catalogo" || href.startsWith("/admin/catalogo/")) return can(access, "manageCatalog");
   if (href.startsWith("/admin/operacao/")) {
-    if (/^\/admin\/operacao\/(balcao|orcamentos)(?:\/|$)/.test(href)) return can(access, "operateCounter");
+    if (/^\/admin\/operacao\/(balcao|orcamentos|clientes)(?:\/|$)/.test(href)) return can(access, "operateCounter");
     if (/^\/admin\/operacao\/caixa(?:\/|$)/.test(href)) return can(access, "manageCash");
-    if (/^\/admin\/operacao\/estoque(?:\/|$)/.test(href)) return can(access, "manageStock");
+    if (/^\/admin\/operacao\/(estoque|entradas)(?:\/|$)/.test(href)) return can(access, "manageStock");
     return can(access, "manageStore");
   }
   if (href === "/admin/pedidos") return can(access, "manageOrders");

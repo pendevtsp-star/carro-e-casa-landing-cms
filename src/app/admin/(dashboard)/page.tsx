@@ -1,12 +1,14 @@
 import Link from "next/link";
 import {
-  ArrowUpRight, Box, ChartNoAxesCombined, CircleDollarSign, Clock3, GalleryHorizontal,
+  Activity, ArrowUpRight, Box, ChartNoAxesCombined, CircleDollarSign, Clock3, GalleryHorizontal,
   Globe2, ListChecks, PackagePlus, Plus, ScanBarcode, ShoppingBag, Star, Tags, TicketPercent, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminAction } from "@/components/admin/admin-controls";
 import { DashboardChart } from "@/components/admin/dashboard-chart";
+import { AdminBadge, AdminSectionTitle } from "@/components/admin/admin-visual";
+import { StoreProductRankings } from "@/components/admin/store-health-charts";
 import { InstitutionalEmailCard } from "@/components/admin/institutional-email-card";
 import { Button } from "@/components/ui/button";
 import { getCurrentAdminUser } from "@/lib/admin-auth";
@@ -16,10 +18,12 @@ import { money, orderProgressLabels } from "@/lib/catalog";
 import { catalogSettings } from "@/lib/catalog-data";
 import { getBrands, getCarouselSlides, getCategories, getFaqItems, getGoogleReviews } from "@/lib/content";
 import { prisma } from "@/lib/prisma";
+import { healthFilters, healthPath, storeHealth } from "@/lib/store-health";
 
 const number = new Intl.NumberFormat("pt-BR");
 const links = [
   ["Abrir balcão", "/admin/operacao/balcao", ScanBarcode],
+  ["Saúde da loja", "/admin/operacao/saude", ChartNoAxesCombined],
   ["Caixa", "/admin/operacao/caixa", Wallet],
   ["Estoque físico", "/admin/operacao/estoque", Box],
   ["Produtos e estoque", "/admin/catalogo", Box],
@@ -94,13 +98,15 @@ export default async function AdminDashboardPage() {
   const managesContent = can(user, "manageContent");
   const managesMedia = can(user, "manageMedia");
   const period = overviewPeriod();
-  const [orders, products, store, views, slides, content] = await Promise.all([
+  const shop = healthFilters({});
+  const [orders, products, store, views, slides, content, business] = await Promise.all([
     ordersAllowed ? orderOverview(period) : null,
     catalogAllowed ? prisma.catalogProduct.count({ where: { active: true, archivedAt: null } }) : null,
     catalogAllowed ? catalogSettings() : null,
     can(user, "viewMetrics") ? siteOverview(period) : null,
     managesMedia ? getCarouselSlides(false) : null,
     managesContent ? Promise.all([getBrands(false), getCategories(false), getFaqItems(false), getGoogleReviews(false)]) : null,
+    can(user, "manageStore") ? storeHealth(shop) : null,
   ]);
   const visibleLinks = links.filter(([, href]) => canAccessAdminPath(user, href));
   const pending = orders?.queue.filter(group => group.status === "PENDING").reduce((sum, group) => sum + group._count._all, 0) ?? 0;
@@ -152,6 +158,16 @@ export default async function AdminDashboardPage() {
           <OrderQueue queue={orders.queue} />
         </div>
       )}
+      {business && <section aria-labelledby="business-overview" className="grid gap-3 border-y border-indigo-100 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <AdminSectionTitle id="business-overview" icon={Activity} tone="indigo">Desempenho do mês</AdminSectionTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            {business.low.length > 0 && <AdminBadge tone="rose">{business.low.length} com estoque baixo</AdminBadge>}
+            <Button href={healthPath} variant="secondary" className="h-10">Ver saúde da loja<ArrowUpRight className="size-4" aria-hidden /></Button>
+          </div>
+        </div>
+        <StoreProductRankings items={business.products.filter(item => item.quantity > 0)} limit={3} />
+      </section>}
       {visibleLinks.length > 0 && <section aria-labelledby="dashboard-shortcuts">
         <h2 id="dashboard-shortcuts" className="mb-3 text-base font-bold">Atalhos</h2>
         <div className="flex flex-wrap gap-2">
