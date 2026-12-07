@@ -456,6 +456,7 @@ model StoreCustomer {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   sales     StoreSale[]
+  accounts  StoreAccount[]
 }
 
 model StoreSale {
@@ -501,8 +502,119 @@ model StoreGoodsReceipt {
   lines         Json
   receivedBy    String
   receivedAt    DateTime @default(now())
+  purchaseId    String?
+  purchase      StorePurchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  account       StoreAccount?
 
   @@index([receivedAt])
+  @@index([purchaseId])
+}
+
+enum StorePurchaseStatus {
+  DRAFT
+  ORDERED
+  RECEIVED
+  CLOSED
+  CANCELED
+}
+
+enum StoreAccountDirection {
+  PAYABLE
+  RECEIVABLE
+}
+
+model StoreSupplier {
+  id          String   @id @default(cuid())
+  name        String
+  taxId       String?  @unique
+  contact     String?
+  phone       String?
+  email       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  accounts    StoreAccount[]
+  purchases   StorePurchase[]
+}
+
+model StorePurchase {
+  id         String              @id @default(cuid())
+  number     Int                 @unique @default(autoincrement())
+  requestId  String              @unique
+  supplierId String
+  supplier   StoreSupplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  status     StorePurchaseStatus @default(DRAFT)
+  total      Int
+  expectedOn DateTime?           @db.Date
+  notes      String?
+  createdBy  String
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  orderedAt  DateTime?
+  endedAt    DateTime?
+  endReason  String?
+  lines      StorePurchaseLine[]
+  receipts   StoreGoodsReceipt[]
+
+  @@index([status, createdAt])
+}
+
+model StorePurchaseLine {
+  id         String        @id @default(cuid())
+  purchaseId String
+  purchase   StorePurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId  String
+  code       String
+  name       String
+  quantity   Int
+  received   Int           @default(0)
+  unitCost   Int
+
+  @@unique([purchaseId, productId])
+}
+
+model StoreAccount {
+  id           String                @id @default(cuid())
+  requestId    String                @unique
+  direction    StoreAccountDirection
+  description  String
+  counterparty String
+  supplierId   String?
+  supplier     StoreSupplier?        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  customerId   String?
+  customer     StoreCustomer?        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  receiptKey   String?               @unique
+  receipt      StoreGoodsReceipt?    @relation(fields: [receiptKey], references: [key], onDelete: Restrict)
+  amount       Int
+  settled      Int                   @default(0)
+  dueDate      DateTime              @db.Date
+  createdBy    String
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  canceledAt   DateTime?
+  canceledBy   String?
+  cancelReason String?
+  payments     StoreSettlement[]
+
+  @@index([direction, dueDate])
+}
+
+model StoreSettlement {
+  id            String       @id @default(cuid())
+  requestId     String       @unique
+  accountId     String
+  account       StoreAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  amount        Int
+  method        String
+  settledOn     DateTime     @db.Date
+  operator      String
+  createdAt     DateTime     @default(now())
+  reversedAt    DateTime?
+  reversedBy    String?
+  reverseReason String?
+
+  @@index([accountId, settledOn])
+  @@index([settledOn])
 }
 
 model StoreReceiptSetting {

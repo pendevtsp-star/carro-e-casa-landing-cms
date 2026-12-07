@@ -40,10 +40,12 @@ export async function confirmGoodsReceipt(form: FormData) {
       const cost = formString(form, "cost-" + item);
       return { item, code, quantity, unitCost: cost ? parseCents(cost, "o custo do item " + item) : null };
     });
-    if (!await receiveGoods(invoice, counts, user.name)) throw new StoreError("Esta nota já foi registrada no estoque.");
+    const requested = formString(form, "purchaseId");
+    const purchaseId = requested ? z.string().regex(/^[a-z0-9]{1,64}$/i).parse(requested) : undefined;
+    if (!await receiveGoods(invoice, counts, user.name, purchaseId)) throw new StoreError("Esta nota já foi registrada no estoque.");
   } catch (error) {
     return { error: error instanceof StoreError ? error.message : "Não foi possível registrar a entrada. Confira os itens e tente novamente." };
   }
-  for (const path of ["entradas", "estoque", "markup", "balcao", "saude"]) revalidatePath("/admin/operacao/" + path);
+  for (const path of ["entradas", "estoque", "markup", "balcao", "saude", "compras", "contas"]) revalidatePath("/admin/operacao/" + path, "layout");
   return { saved: true };
 }

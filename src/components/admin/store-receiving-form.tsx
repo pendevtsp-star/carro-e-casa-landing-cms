@@ -45,7 +45,9 @@ function GoodsRow({ line, products, index }: { line: Invoice["lines"][number]; p
   </fieldset>;
 }
 
-export function StoreReceivingForm({ products }: { products: Product[] }) {
+export function StoreReceivingForm({ products, purchases, selected }: {
+  products: Product[]; purchases: { id: string; label: string }[]; selected: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
@@ -101,6 +103,13 @@ export function StoreReceivingForm({ products }: { products: Product[] }) {
         <p className="text-sm text-stone-700">{invoice.lines.length} itens · Total da nota {money(invoice.total)}</p>
         <p className="mt-2 text-sm text-stone-700">Confira os produtos e quantidades. Use zero para o item que não chegou. O valor unitário da nota atualiza o custo de compra no markup. Cada nota pode ser registrada uma vez.</p>
       </div>
+      {purchases.length > 0 && <label className="grid max-w-lg gap-1.5 text-sm font-semibold">
+        Pedido de compra (opcional)
+        <select name="purchaseId" defaultValue={selected} className="h-11 rounded-lg border border-line bg-white px-3 font-normal">
+          <option value="">Entrada avulsa</option>
+          {purchases.map(purchase => <option key={purchase.id} value={purchase.id}>{purchase.label}</option>)}
+        </select>
+      </label>}
       <datalist id="receiving-products">{products.map(product => <option key={product.code} value={product.code}>{product.name}</option>)}</datalist>
       {invoice.lines.map((line, index) => <GoodsRow key={invoice.key + "-" + line.item} line={line} products={products} index={index} />)}
       <Button type="submit" className="w-fit" disabled={pending}><ClipboardCheck className="size-4" aria-hidden />{pending ? "Registrando…" : "Confirmar entrada"}</Button>

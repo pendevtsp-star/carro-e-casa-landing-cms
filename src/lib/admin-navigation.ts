@@ -1,5 +1,5 @@
 import {
-  BarChart3, Calculator, CircleHelp, FileText, GalleryHorizontal, House, Image as ImageIcon, LayoutDashboard,
+  BarChart3, Calculator, CircleHelp, ClipboardList, FileText, GalleryHorizontal, House, Image as ImageIcon, LayoutDashboard,
   ListTree, Package, Percent, ScanBarcode, Search, Settings, ShoppingBag, SlidersHorizontal, Star, Tags, TicketPercent, Truck, Users, Wallet, Printer,
   type LucideIcon,
 } from "lucide-react";
@@ -20,6 +20,12 @@ const groups: { label: string; icon: LucideIcon; items: NavItem[] }[] = [
     { label: "Entrada de mercadoria", href: "/admin/operacao/entradas", icon: Truck },
     { label: "Markup", href: "/admin/operacao/markup", icon: Calculator },
     { label: "Impressão", href: "/admin/operacao/impressao", icon: Printer },
+  ] },
+  { label: "Financeiro e compras", icon: Wallet, items: [
+    { label: "Contas a pagar e receber", href: "/admin/operacao/contas", icon: Wallet },
+    { label: "Fornecedores", href: "/admin/operacao/fornecedores", icon: Truck },
+    { label: "Pedidos de compra", href: "/admin/operacao/compras", icon: ClipboardList },
+    { label: "Relatórios", href: "/admin/operacao/relatorios", icon: BarChart3 },
   ] },
   { label: "Loja online", icon: ShoppingBag, items: [
     { label: "Pedidos online", href: "/admin/pedidos", icon: ShoppingBag },

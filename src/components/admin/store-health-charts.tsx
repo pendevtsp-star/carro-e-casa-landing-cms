@@ -7,31 +7,32 @@ import { AdminSectionTitle } from "@/components/admin/admin-visual";
 import { money } from "@/lib/catalog";
 import type { HealthDay, HealthProduct } from "@/lib/store-health";
 
-export function StoreSalesChart({ timeline, month }: { timeline: HealthDay[]; month: string }) {
+export function StoreSalesChart({ timeline, month, financial = false }: { timeline: HealthDay[]; month: string; financial?: boolean }) {
   const [selected, setSelected] = useState<number | null>(null);
   const point = timeline.find(item => item.day === selected) ?? [...timeline].reverse().find(item => item.sales > 0) ?? timeline.at(-1);
   const scale = Math.max(1, ...timeline.map(item => item.counter + item.online));
+  const labels = financial ? ["Pagamentos", "Recebimentos", "baixa", "baixas"] : ["Balcão", "Online", "venda", "vendas"];
   return <section className={adminPanel + " overflow-hidden"}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <AdminSectionTitle tone="indigo" icon={Activity}>Vendas por dia</AdminSectionTitle>
+      <AdminSectionTitle tone="indigo" icon={Activity}>{financial ? "Baixas por dia" : "Vendas por dia"}</AdminSectionTitle>
       <div className="flex flex-wrap gap-3 text-sm text-stone-700">
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-indigo-600" /> Balcão</span>
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-emerald-600" /> Online</span>
+        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-indigo-600" /> {labels[0]}</span>
+        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-emerald-600" /> {labels[1]}</span>
       </div>
     </div>
-    {!timeline.some(day => day.sales > 0) && <p className="text-sm text-stone-700">Nenhuma venda registrada neste período e canal.</p>}
+    {!timeline.some(day => day.sales > 0) && <p className="text-sm text-stone-700">{financial ? "Nenhuma baixa registrada neste recorte." : "Nenhuma venda registrada neste período e canal."}</p>}
     {point && <div className="grid grid-cols-2 gap-2 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm sm:grid-cols-4">
-      <div><p className="text-indigo-800">Dia {String(point.day).padStart(2, "0")}/{month.slice(5)}</p><strong className="text-lg text-indigo-950">{point.sales} {point.sales === 1 ? "venda" : "vendas"}</strong></div>
-      <div><p className="text-indigo-800">Total</p><strong>{money(point.counter + point.online)}</strong></div>
-      <div><p className="text-indigo-800">Balcão</p><strong>{money(point.counter)}</strong></div>
-      <div><p className="text-emerald-800">Online</p><strong>{money(point.online)}</strong></div>
+      <div><p className="text-indigo-800">Dia {String(point.day).padStart(2, "0")}/{month.slice(5)}</p><strong className="text-lg text-indigo-950">{point.sales} {labels[point.sales === 1 ? 2 : 3]}</strong></div>
+      <div><p className="text-indigo-800">{financial ? "Diferença" : "Total"}</p><strong>{money(financial ? point.online - point.counter : point.counter + point.online)}</strong></div>
+      <div><p className="text-indigo-800">{labels[0]}</p><strong>{money(point.counter)}</strong></div>
+      <div><p className="text-emerald-800">{labels[1]}</p><strong>{money(point.online)}</strong></div>
     </div>}
     <div className="overflow-x-auto pb-2">
       <div className="flex h-42 items-stretch gap-1 rounded-lg border-b border-stone-200 px-1 sm:h-52">
         {timeline.map(day => {
           const active = point?.day === day.day;
           return <button type="button" key={day.day} aria-pressed={active}
-            aria-label={"Dia " + day.day + ", " + day.sales + (day.sales === 1 ? " venda, " : " vendas, ") + money(day.counter + day.online)}
+            aria-label={"Dia " + day.day + ", " + day.sales + " " + labels[day.sales === 1 ? 2 : 3] + ", " + money(day.counter + day.online)}
             className={"grid min-w-6 flex-1 grid-rows-[1fr_auto] gap-1 rounded-lg px-0.5 pt-1 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 " + (active ? "bg-indigo-100 text-indigo-900" : "text-stone-600 hover:bg-indigo-50")}
             onClick={() => setSelected(day.day)} onFocus={() => setSelected(day.day)} onMouseEnter={() => setSelected(day.day)}>
             <span className="flex h-full flex-col justify-end" aria-hidden>

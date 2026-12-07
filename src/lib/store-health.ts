@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { recognizedSales } from "@/lib/store-sales";
 
 export const healthPath = "/admin/operacao/saude";
 export const shopZone = "America/Maceio";
@@ -23,16 +24,8 @@ export type HealthProduct = { id: string; code: string; name: string; category: 
 type HealthStock = { id: string; code: string; name: string; category: string; stock: number; last: Date | null };
 
 export async function storeHealth(filters: HealthFilters) {
-  const range = (column: Prisma.Sql) => Prisma.sql`${column} >= ${filters.start} AND ${column} < ${filters.end}`;
   const category = filters.category ? Prisma.sql`AND p.category = ${filters.category}` : Prisma.empty;
-  const counter = filters.channel !== "online", online = filters.channel !== "balcao";
-  const sales = Prisma.sql`
-    SELECT id, "createdAt" AS at, total, 'balcao' AS channel FROM "StoreSale"
-      WHERE ${counter} AND "returnedAt" IS NULL AND ${range(Prisma.sql`"createdAt"`)}
-    UNION ALL
-    SELECT id, "paidAt", total, 'online' FROM "CatalogOrder"
-      WHERE ${online} AND status = 'CONFIRMED' AND total IS NOT NULL AND ${range(Prisma.sql`"paidAt"`)}
-  `;
+  const sales = recognizedSales(filters);
   const [points, products, stock] = await prisma.$transaction([
     prisma.$queryRaw<HealthDay[]>`
       WITH sales AS (${sales})

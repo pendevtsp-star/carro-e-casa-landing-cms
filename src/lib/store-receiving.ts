@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { parseGoodsInvoice, maxUnitCost } from "@/lib/store-receiving-xml";
 import { maxPhysicalStock, StoreError } from "@/lib/store-stock";
+import { receivePurchaseLines } from "@/lib/store-purchases";
 import { sameReceivingUnit } from "@/lib/store-units";
 
 type Invoice = ReturnType<typeof parseGoodsInvoice>;
 type Count = { item: number; code: string; quantity: number; unitCost: number | null };
 
-export async function receiveGoods(invoice: Invoice, counts: Count[], operator: string) {
+export async function receiveGoods(invoice: Invoice, counts: Count[], operator: string, purchaseId?: string) {
   const picked = new Map(counts.map(count => [count.item, count]));
   if (counts.length !== invoice.lines.length || picked.size !== invoice.lines.length || !counts.some(count => count.quantity > 0)
     || invoice.lines.some(line => !picked.has(line.item))) throw new StoreError("Confira a quantidade recebida em cada item da nota.");
@@ -43,6 +44,7 @@ export async function receiveGoods(invoice: Invoice, counts: Count[], operator: 
       totals.set(product.id, total);
       return { ...fiscal, received: quantity, productCode: product.code, receivedUnit: product.inventoryUnit, receivedCost: cost };
     });
+    if (purchaseId) await receivePurchaseLines(tx, purchaseId, invoice.taxId, totals);
     for (const [productId, total] of [...totals].sort(([left], [right]) => left.localeCompare(right))) {
       const [product] = await tx.$queryRaw<{ physicalStock: number | null }[]>`
         SELECT "physicalStock" FROM "CatalogProduct"
@@ -63,7 +65,7 @@ export async function receiveGoods(invoice: Invoice, counts: Count[], operator: 
         create: { productId, purchaseCost, purchaseFees: 0, overhead: 0, taxes: 0, sellingFees: 0, profitMargin: 0, updatedBy: operator },
       });
     }
-    await tx.storeGoodsReceipt.update({ where: { key: invoice.key }, data: { lines } });
+    await tx.storeGoodsReceipt.update({ where: { key: invoice.key }, data: { lines, purchaseId } });
     return true;
   }, { timeout: 60_000 });
 }

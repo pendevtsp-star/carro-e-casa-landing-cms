@@ -6,6 +6,8 @@ import { StorePrintControls } from "@/components/admin/store-print-controls";
 import { requireCapability } from "@/lib/admin-auth";
 import { formatPhone, installmentLabel, money } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { displayDay, purchasesPath } from "@/lib/store-finance";
+import { purchaseNumber } from "@/lib/store-purchases";
 import { saleNumber, storeDateTime, storePaymentLabels } from "@/lib/store-labels";
 import { quoteDay } from "@/lib/store-quote-view";
 import { quoteNumber, quoteStatus } from "@/lib/store-quotes";
@@ -78,6 +80,20 @@ export default async function PrintStoreDocument({ params }: { params: Promise<{
       <Items lines={[{ id: "modelo", name: "Produto de demonstração", code: "MODELO", quantity: 2, unitPrice: 1500 }]} showCode={settings.showCode} />
       <Amounts subtotal={3000} discount={0} deliveryFee={0} total={3000} />
       {settings.showSeller && <p className="mt-2 text-xs">Atendimento de exemplo</p>}
+    </Document>;
+  }
+  if (tipo === "compra") {
+    await requireCapability("manageStore");
+    const order = await prisma.storePurchase.findUnique({ where: { id }, include: { supplier: true, lines: { orderBy: { name: "asc" } } } });
+    if (!order) notFound();
+    const settings = await getStoreReceiptSettings();
+    return <Document settings={settings} title={"Pedido de compra " + purchaseNumber(order.number)} subtitle={order.status === "DRAFT" ? "Rascunho" : storeDateTime.format(order.createdAt)}
+      back={purchasesPath + "/" + id} thermal={false}>
+      <p>Fornecedor {order.supplier.name}{order.supplier.taxId && " · " + order.supplier.taxId}</p>
+      {order.expectedOn && <p>Previsão de entrega {displayDay(order.expectedOn)}</p>}
+      <div className="mt-3"><Items lines={order.lines.map(line => ({ ...line, unitPrice: line.unitCost }))} showCode /></div>
+      <Amounts subtotal={order.total} total={order.total} discount={0} deliveryFee={0} />
+      {order.notes && <p className="mt-2 whitespace-pre-wrap">{order.notes}</p>}
     </Document>;
   }
   await requireCapability("operateCounter");

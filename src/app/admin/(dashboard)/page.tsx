@@ -24,6 +24,8 @@ const number = new Intl.NumberFormat("pt-BR");
 const links = [
   ["Abrir balcão", "/admin/operacao/balcao", ScanBarcode],
   ["Saúde da loja", "/admin/operacao/saude", ChartNoAxesCombined],
+  ["Contas a pagar e receber", "/admin/operacao/contas", Wallet],
+  ["Relatórios", "/admin/operacao/relatorios", ChartNoAxesCombined],
   ["Caixa", "/admin/operacao/caixa", Wallet],
   ["Estoque físico", "/admin/operacao/estoque", Box],
   ["Produtos e estoque", "/admin/catalogo", Box],
