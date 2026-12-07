@@ -31,16 +31,6 @@ export default async function AvaliacoesPage({ searchParams }: PageProps) {
       description="Conecte o Perfil da Empresa no Google e sincronize avaliações reais para a landing."
       saved={params.saved === "1"}
     >
-      {params.google_connected === "1" ? (
-        <Card className="border-emerald-300 bg-emerald-50 p-4 text-sm font-medium text-emerald-900">
-          Perfil Google conectado com sucesso.
-        </Card>
-      ) : null}
-      {params.google_error ? (
-        <Card className="border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
-          Não foi possível conectar ao Google: {params.google_error}
-        </Card>
-      ) : null}
 
       <Card className="p-5">
         <h2 className="mb-4 text-lg font-semibold text-brand-dark">Configuração da seção</h2>

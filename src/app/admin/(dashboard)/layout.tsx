@@ -23,5 +23,5 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const user = await getCurrentAdminUser();
-  return <AdminLayout role={user.role} name={user.name}>{children}</AdminLayout>;
+  return <AdminLayout access={{ role: user.role, extraRoles: user.extraRoles }} name={user.name}>{children}</AdminLayout>;
 }

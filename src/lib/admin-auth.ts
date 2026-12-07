@@ -17,6 +17,7 @@ export const getActiveAdminUser = cache(async () => {
       name: true,
       email: true,
       role: true,
+      extraRoles: true,
       institutionalEmail: true,
       isActive: true,
       passwordVersion: true,
@@ -38,7 +39,7 @@ export async function getCurrentAdminUser() {
 export async function requireCapability(capability: AdminCapability) {
   const user = await getCurrentAdminUser();
 
-  if (!can(user.role, capability)) {
+  if (!can(user, capability)) {
     redirect("/admin?denied=1");
   }
 

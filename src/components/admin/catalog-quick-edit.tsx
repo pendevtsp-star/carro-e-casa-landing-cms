@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useId, useRef, useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 import { saveCatalogQuickEdit } from "@/app/admin/catalog-actions";
@@ -24,7 +26,7 @@ export function CatalogVisibility({ id, name, active }: { id: string; name: stri
         </span>
         <span>{pending ? "Salvando…" : active ? "Visível" : "Oculto"}</span>
       </button>
-      {error && <p role="alert" className="mt-1 text-xs text-red-800">{error}</p>}
+      <Notification message={error} tone="error" />
     </div>
   );
 }
@@ -72,7 +74,7 @@ export function CatalogStockEdit({ id, name, stock }: { id: string; name: string
               onChange={event => setDraft(event.target.value)} disabled={pending} />
           </label>
           <p className="text-xs text-neutral-600">Quando houver contagem física, o site também respeita esse saldo.</p>
-          {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+          <Notification message={error} tone="error" />
           <div className="flex justify-end gap-2">
             <button type="button" disabled={pending} onClick={() => dialog.current?.close()}
               className={adminAction}>Cancelar</button>

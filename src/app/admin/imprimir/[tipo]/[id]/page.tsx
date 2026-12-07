@@ -1,5 +1,5 @@
-import { toBuffer } from "@bwip-js/node";
-import Image from "next/image";
+import { ProductBarcode } from "@/components/admin/product-barcode";
+import { productLabel } from "@/lib/store-barcode";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { StorePrintControls } from "@/components/admin/store-print-controls";
@@ -61,18 +61,13 @@ export default async function PrintStoreDocument({ params }: { params: Promise<{
   if (tipo === "etiqueta") {
     await requireCapability("manageStock");
     const product = await prisma.catalogProduct.findUnique({
-      where: { id, archivedAt: null }, select: { name: true, code: true, barcode: true },
+      where: { id, archivedAt: null }, select: { id: true, name: true, code: true, barcode: true },
     });
     if (!product) notFound();
-    const code = product.barcode || product.code;
-    if (!/^[A-Z0-9_-]{1,40}$/i.test(code)) notFound();
-    const settings = await getStoreReceiptSettings();
-    const barcode = await toBuffer({ bcid: "code128", text: code, height: 12, scale: 3, paddingwidth: 10, backgroundcolor: "FFFFFF" });
+    const [settings, label] = await Promise.all([getStoreReceiptSettings(), productLabel(product)]);
+    if (!label) notFound();
     return <Document settings={settings} title="Etiqueta do produto" back="/admin/operacao/estoque" thermal>
-      <p className="text-center text-xs font-semibold">{product.name}</p>
-      <Image unoptimized src={"data:image/png;base64," + barcode.toString("base64")} alt={"Código de barras " + code}
-        width={480} height={90} className="mx-auto mt-2 h-auto max-w-full" />
-      <p className="mt-1 text-center text-xs">{code}</p>
+      <ProductBarcode label={label} />
     </Document>;
   }
   if (tipo === "teste") {

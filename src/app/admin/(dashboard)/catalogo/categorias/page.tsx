@@ -3,7 +3,6 @@ import { ArrowUpRight, Folder, Lock, Plus, SlidersHorizontal } from "lucide-reac
 import { saveCatalogCategory } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminAction, adminNameLink, adminPanel } from "@/components/admin/admin-controls";
-import { Alert } from "@/components/admin/alert";
 import { CatalogCategoryConfirmation } from "@/components/admin/catalog-category-confirmation";
 import { CatalogCategoryEditor } from "@/components/admin/catalog-category-editor";
 import { FormInput } from "@/components/admin/form-input";
@@ -29,7 +28,6 @@ export default async function CatalogCategoriesPage({ searchParams }: {
 
   return (
     <AdminPage title="Categorias da loja" description="Organize o catálogo e veja quantos itens estão visíveis em cada categoria." saved={query.saved === "1"}>
-      {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       <form action={saveCatalogCategory}
         className={adminPanel}>
         <h2 className="text-lg font-bold">Nova categoria</h2>

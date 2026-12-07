@@ -3,7 +3,7 @@
 import { Building2, ReceiptText } from "lucide-react";
 import { useActionState } from "react";
 import { saveReceiptSettingsAction } from "@/app/admin/store-actions";
-import { Alert } from "@/components/admin/alert";
+import { Notification } from "@/components/admin/toast";
 import { adminPanel } from "@/components/admin/admin-controls";
 import { FormCheckbox, FormInput, FormSelect, FormTextarea } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
@@ -33,8 +33,8 @@ export function StoreReceiptForm({ settings }: { settings: Settings }) {
       </div>
       <FormTextarea name="footer" label="Mensagem no rodapé" rows={2} defaultValue={settings.footer} className="sm:col-span-2" />
     </fieldset>
-    {state.error && <Alert tone="warning">{state.error}</Alert>}
-    {state.saved && <Alert tone="success">Modelo de impressão salvo.</Alert>}
+    <Notification message={state.error} tone="error" trigger={state} />
+    <Notification message={state.saved ? "Modelo de impressão salvo." : null} tone="success" trigger={state} />
     <Button type="submit" className="w-fit" disabled={saving}>{saving ? "Salvando…" : "Salvar modelo"}</Button>
   </form>;
 }

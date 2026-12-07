@@ -6,7 +6,7 @@ import { counterSaleAction, saveQuoteAction, searchCounterAction } from "@/app/a
 import { AdminBadge, AdminSectionTitle, adminTones, type AdminTone } from "@/components/admin/admin-visual";
 import { StoreAmounts } from "@/components/admin/store-amounts";
 import { cn } from "@/lib/utils";
-import { Alert } from "@/components/admin/alert";
+import { Notification } from "@/components/admin/toast";
 import { adminAction, adminPanel } from "@/components/admin/admin-controls";
 import { FormInput, FormTextarea } from "@/components/admin/form-input";
 import { CurrencyInput } from "@/components/catalog/currency-input";
@@ -128,8 +128,8 @@ export function StoreCounter(props: Props) {
             <Search className="size-4" aria-hidden /> {searching ? "Buscando…" : "Buscar"}
           </Button>
         </form>}
-        {notice && <Alert tone="warning">{notice}</Alert>}
-        {searched && !results.length && <p role="status" className="text-sm text-stone-600">Nenhum produto encontrado.</p>}
+        <Notification message={notice} tone="warning" />
+        {searched && !results.length && <p className="text-sm text-stone-600">Nenhum produto encontrado.</p>}
         {results.length > 0 && <ul aria-label="Produtos encontrados" className="divide-y divide-sky-100 rounded-xl border border-sky-200 bg-sky-50/65 px-3">
           {results.map(product => <li className="flex flex-wrap items-center gap-3 py-3" key={product.id}>
             <div className="min-w-0 flex-1">
@@ -214,7 +214,7 @@ export function StoreCounter(props: Props) {
             <dt>{received >= total ? "Troco" : "Falta receber"}</dt><dd className="tabular-nums">{money(Math.abs(received - total))}</dd>
           </div>}
         </StoreAmounts>
-        {state.error && <Alert tone="warning">{state.error}</Alert>}
+        <Notification message={state.error} tone="error" trigger={state} />
         <Button type="submit" className="rounded-xl" disabled={saving || searching || !cart.length || discount > subtotal || total <= 0 || (!quoting && (!method || (method === "CASH" && (received ?? 0) < total)))}>
           {saving ? "Salvando…" : quoting ? "Salvar orçamento" : "Concluir venda"}
         </Button>

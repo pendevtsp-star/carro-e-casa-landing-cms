@@ -3,6 +3,7 @@
 import { Copy, Link2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { useAdminNotification } from "@/components/admin/toast";
 import { Card } from "@/components/ui/card";
 
 type CampaignLinkBuilderProps = {
@@ -56,7 +57,7 @@ export function CampaignLinkBuilder({
   const [presetKey, setPresetKey] = useState<keyof typeof channelPresets>("instagram_bio");
   const [campaign, setCampaign] = useState("campanha_julho");
   const [content, setContent] = useState("");
-  const [copied, setCopied] = useState(false);
+  const notify = useAdminNotification();
   const preset = channelPresets[presetKey];
 
   const generatedLinks = useMemo(() => {
@@ -77,9 +78,12 @@ export function CampaignLinkBuilder({
   }, [campaign, content, instagramUrl, preset, siteUrl, whatsappUrl]);
 
   async function copyLink() {
-    await navigator.clipboard.writeText(generatedLinks);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(generatedLinks);
+      notify("Link copiado.", "success");
+    } catch {
+      notify("Selecione o link para copiar manualmente.", "warning");
+    }
   }
 
   return (
@@ -139,7 +143,7 @@ export function CampaignLinkBuilder({
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-brand-dark px-4 text-sm font-semibold text-white transition hover:bg-black"
         >
           <Copy className="size-4" aria-hidden />
-          {copied ? "Copiado" : "Copiar"}
+          Copiar
         </button>
       </div>
     </Card>

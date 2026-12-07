@@ -6,16 +6,17 @@ import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-rea
 import { useRef, useState } from "react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { adminNavigation, currentAdminNavigation } from "@/lib/admin-navigation";
-import { normalizeAdminRole, roleLabels } from "@/lib/admin-permissions";
+import { additionalAdminRoles, normalizeAdminRole, roleLabels, type AdminAccess } from "@/lib/admin-permissions";
 import { cn } from "@/lib/utils";
 
-export function AdminLayout({ children, role, name }: { children: React.ReactNode; role: string; name: string }) {
+export function AdminLayout({ children, access, name }: { children: React.ReactNode; access: AdminAccess; name: string }) {
   const [expanded, setExpanded] = useState(true);
   const mobileMenu = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
-  const active = currentAdminNavigation(role, pathname);
-  const storeNav = active?.group === "Loja online" ? adminNavigation(role).find(group => group.label === active.group) : undefined;
+  const active = currentAdminNavigation(access, pathname);
+  const storeNav = active?.group === "Loja online" ? adminNavigation(access).find(group => group.label === active.group) : undefined;
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join("").toLocaleUpperCase("pt-BR");
+  const profiles = [normalizeAdminRole(access.role), ...additionalAdminRoles(access.role, access.extraRoles)].map(role => roleLabels[role]).join(" · ");
   const toggleStyle = "grid size-10 shrink-0 place-items-center rounded-lg border border-neutral-200 bg-white text-brand-dark hover:bg-neutral-100 focus-visible:outline-2";
 
   return (
@@ -24,7 +25,7 @@ export function AdminLayout({ children, role, name }: { children: React.ReactNod
         Ir para o conteúdo
       </a>
       <aside id="admin-desktop-menu" hidden={!expanded} className="max-lg:hidden lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:self-start lg:overflow-y-auto lg:bg-brand-dark">
-        <AdminSidebar role={role} />
+        <AdminSidebar access={access} />
       </aside>
       <dialog ref={mobileMenu} id="admin-mobile-menu" data-admin-menu aria-label="Menu do painel"
         className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-80 max-w-[calc(100vw-2rem)] overflow-y-auto bg-brand-dark text-white backdrop:bg-black/55">
@@ -33,7 +34,7 @@ export function AdminLayout({ children, role, name }: { children: React.ReactNod
             className="grid size-10 place-items-center rounded-lg border border-white/20 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-brand"
             onClick={() => mobileMenu.current?.close()}><X className="size-5" aria-hidden /></button>
         </div>
-        <AdminSidebar role={role} onNavigate={() => mobileMenu.current?.close()} />
+        <AdminSidebar access={access} onNavigate={() => mobileMenu.current?.close()} />
       </dialog>
       <div className="min-w-0">
         <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 sm:px-6 lg:px-8">
@@ -61,7 +62,7 @@ export function AdminLayout({ children, role, name }: { children: React.ReactNod
           <div className="flex shrink-0 items-center gap-2">
             <div className="hidden max-w-40 text-right sm:block">
               <p className="truncate text-sm font-semibold" title={name}>{name}</p>
-              <p className="truncate text-xs text-stone-600">{roleLabels[normalizeAdminRole(role)]}</p>
+              <p className="truncate text-xs text-stone-600" title={profiles}>{profiles}</p>
             </div>
             <span aria-hidden className="grid size-9 place-items-center rounded-lg bg-brand/25 text-xs font-bold">{initials}</span>
           </div>

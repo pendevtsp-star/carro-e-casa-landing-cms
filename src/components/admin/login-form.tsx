@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 
 import { loginAction } from "@/app/admin/actions";
+import { Notification } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 
 export function LoginForm({ counter = false }: { counter?: boolean }) {
@@ -51,11 +52,7 @@ export function LoginForm({ counter = false }: { counter?: boolean }) {
           </button>
         </span>
       </label>
-      {state?.message ? (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {state.message}
-        </p>
-      ) : null}
+      <Notification message={state.message} tone="error" trigger={state} />
       <Button type="submit" disabled={pending}>
         <LogIn className="size-4" aria-hidden />
         {pending ? "Entrando..." : "Entrar no painel"}

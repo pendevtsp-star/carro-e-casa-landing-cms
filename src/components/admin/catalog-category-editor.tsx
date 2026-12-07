@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useId, useRef, useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 import { renameCatalogCategory } from "@/app/admin/catalog-actions";
@@ -38,7 +40,7 @@ export function CatalogCategoryEditor({ name }: { name: string }) {
           <fieldset disabled={pending} className="min-w-0">
             <FormInput label="Nome da categoria" name="name" defaultValue={name} maxLength={60} required />
           </fieldset>
-          {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+          <Notification message={error} tone="error" />
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" disabled={pending} onClick={() => dialog.current?.close()}
               className={adminAction}>

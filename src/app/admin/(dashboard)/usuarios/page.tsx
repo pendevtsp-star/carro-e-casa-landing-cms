@@ -1,7 +1,6 @@
 import { ShieldCheck, UserPlus, Users } from "lucide-react";
 import { deleteAdminUser, saveAdminUser } from "@/app/admin/actions";
 import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
-import { Alert } from "@/components/admin/alert";
 import { adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
 import { AdminSectionTitle, adminTones, type AdminTone } from "@/components/admin/admin-visual";
 import { cn } from "@/lib/utils";
@@ -9,7 +8,7 @@ import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-inp
 import { PasswordResetLink } from "@/components/admin/password-reset-link";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
-import { adminRoles, normalizeAdminRole, roleDescriptions, roleLabels } from "@/lib/admin-permissions";
+import { additionalAdminRoles, adminRoles, normalizeAdminRole, operationalRoles, roleDescriptions, roleLabels } from "@/lib/admin-permissions";
 import { prisma } from "@/lib/prisma";
 
 const roleTone = {
@@ -23,7 +22,7 @@ type PageProps = {
 async function getUsers() {
   return prisma.adminUser.findMany({
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, email: true, institutionalEmail: true, role: true, isActive: true },
+    select: { id: true, name: true, email: true, institutionalEmail: true, role: true, extraRoles: true, isActive: true },
   });
 }
 
@@ -49,7 +48,7 @@ function UserForm({ user, isOwner }: { user?: User; isOwner: boolean }) {
           help="Opcional. Aparece no card Meu e-mail institucional do usuário."
         />
         <FormSelect
-          label="Perfil de acesso"
+          label="Perfil principal"
           name="role"
           defaultValue={user?.role ?? "seller"}
           options={roleOptions}
@@ -57,6 +56,16 @@ function UserForm({ user, isOwner }: { user?: User; isOwner: boolean }) {
         />
         <FormInput label={user ? "Nova senha" : "Senha"} name="password" type="password" minLength={12} maxLength={72} required={!user} help={user ? "Preencha apenas para trocar." : "Use 12 caracteres ou mais."} />
       </div>
+      <fieldset className="grid gap-2 rounded-xl border border-indigo-200 bg-indigo-50/65 p-3">
+        <legend className="px-1 text-sm font-bold text-indigo-950">Acessos adicionais</legend>
+        <p className="text-sm text-stone-700">Marque as outras funções que a pessoa pode exercer com o mesmo login.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {operationalRoles.map(role => <label key={role} className="flex min-h-10 items-center gap-2 rounded-lg border border-indigo-100 bg-white px-3 text-sm font-medium">
+            <input type="checkbox" name="extraRoles" value={role} defaultChecked={user?.extraRoles.includes(role)} />
+            {roleLabels[role]}
+          </label>)}
+        </div>
+      </fieldset>
       <FormCheckbox label="Usuário ativo" name="isActive" defaultChecked={user?.isActive ?? true} />
       <Button type="submit" className="w-fit">{user ? "Salvar usuário" : "Criar usuário"}</Button>
     </form>
@@ -75,7 +84,6 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
       description="Gerencie contas, permissões e links de redefinição de senha."
       saved={params.saved === "1"}
     >
-      {params.erro && <Alert tone="warning">{params.erro}</Alert>}
       <AdminRecord title="Perfis disponíveis">
         <div className="grid gap-3 md:grid-cols-2">
           {adminRoles.map((role) => (
@@ -92,7 +100,7 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
       </section>
       <div className="grid gap-4">
         {users.map((user) => (
-          <AdminRecord key={user.id} title={user.name} tone={user.isActive ? roleTone[normalizeAdminRole(user.role)] : "stone"} meta={roleLabels[normalizeAdminRole(user.role)] + (user.isActive ? " · Ativo" : " · Inativo")}>
+          <AdminRecord key={user.id} title={user.name} tone={user.isActive ? roleTone[normalizeAdminRole(user.role)] : "stone"} meta={[normalizeAdminRole(user.role), ...additionalAdminRoles(user.role, user.extraRoles)].map(role => roleLabels[role]).join(" · ") + (user.isActive ? " · Ativo" : " · Inativo")}>
             {user.role === "owner" && !isOwner ? <p className="text-sm text-stone-600">Conta gerenciada pelos sócios.</p> : <>
             <UserForm user={user} isOwner={isOwner} />
             {user.isActive && <PasswordResetLink userId={user.id} />}

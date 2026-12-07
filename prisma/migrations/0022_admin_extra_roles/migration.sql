@@ -1,0 +1,1 @@
+ALTER TABLE "AdminUser" ADD COLUMN "extraRoles" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

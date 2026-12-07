@@ -16,6 +16,7 @@ model AdminUser {
   passwordResetHash  String?  @unique
   passwordResetUntil DateTime?
   role               String   @default("admin")
+  extraRoles         String[] @default([])
   institutionalEmail String?
   isActive           Boolean  @default(true)
   createdAt          DateTime @default(now())

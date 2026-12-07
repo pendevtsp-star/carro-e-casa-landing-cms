@@ -3,6 +3,7 @@
 import { Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { adminAction } from "@/components/admin/admin-controls";
+import { Notification } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 
 type InstallPrompt = Event & {
@@ -51,7 +52,8 @@ export function StoreInstall() {
   }
 
   return <>
-    {offline && <span className="rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-950" role="status">Sem conexão</span>}
+    <Notification message={offline ? "Sem conexão. Aguarde para continuar no balcão." : null} tone="warning" />
+    {offline && <span className="rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-950">Sem conexão</span>}
     <button type="button" onClick={install} className={adminAction + " [@media(display-mode:standalone)]:hidden"}>
       <Download className="size-4" aria-hidden /> Instalar balcão
     </button>

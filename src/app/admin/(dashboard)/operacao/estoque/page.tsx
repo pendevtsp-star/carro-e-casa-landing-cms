@@ -5,6 +5,7 @@ import { adminAction, adminNameLink, adminPanel } from "@/components/admin/admin
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminBadge, AdminSectionTitle } from "@/components/admin/admin-visual";
 import { FormInput, FormSelect } from "@/components/admin/form-input";
+import { SelectStoreLabelPage, StoreLabelCheckbox, StoreLabelSelection } from "@/components/admin/store-label-selection";
 import { PhysicalCountForm, StoreStockImport } from "@/components/admin/store-inventory-forms";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
@@ -20,7 +21,7 @@ export default async function StockPage({ searchParams }: {
   searchParams: Promise<{ busca?: string; saldo?: string; pagina?: string }>;
 }) {
   const user = await requireCapability("manageStock");
-  const canEditProducts = can(user.role, "manageCatalog");
+  const canEditProducts = can(user, "manageCatalog");
   const { busca, saldo, pagina } = await searchParams;
   const term = typeof busca === "string" ? busca.trim().slice(0, 120) : "";
   const stockFilter = saldo === "sem-contagem" || saldo === "zerado" ? saldo : "";
@@ -65,12 +66,16 @@ export default async function StockPage({ searchParams }: {
           <Button type="submit" variant="secondary"><Search className="size-4" aria-hidden /> Buscar</Button>
           {(term || stockFilter) && <Button href={stockPath} variant="secondary">Limpar</Button>}
         </form>
+        <StoreLabelSelection operator={user.id}>
         {!products.length ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-stone-600">Nenhum produto encontrado.</p>
           : <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] text-left text-sm">
-              <thead className="bg-sky-100/70 text-sky-950"><tr><th scope="col" className="p-3">Produto</th><th scope="col" className="p-3">Saldo físico</th>
+              <thead className="bg-sky-100/70 text-sky-950"><tr>
+                <th scope="col" className="px-3 py-2"><SelectStoreLabelPage products={products.map(product => product.id)} /></th>
+                <th scope="col" className="p-3">Produto</th><th scope="col" className="p-3">Saldo físico</th>
                 <th scope="col" className="p-3">Disponível online</th><th scope="col" className="p-3">Conferência</th></tr></thead>
-              <tbody>{products.map(product => <tr key={product.id} className="border-b border-sky-100 align-top hover:bg-sky-50/55">
+              <tbody>{products.map(product => <tr key={product.id} className="border-b border-sky-100 align-top hover:bg-sky-50/55 has-checked:bg-sky-50">
+                <td className="px-3 py-4"><StoreLabelCheckbox id={product.id} name={product.name} /></td>
                 <th scope="row" className="p-3 font-normal">
                   {canEditProducts ? <Link href={"/admin/catalogo/" + product.id} className={adminNameLink}>{product.name}</Link>
                     : <strong>{product.name}</strong>}
@@ -87,6 +92,7 @@ export default async function StockPage({ searchParams }: {
               </tr>)}</tbody>
             </table>
           </div>}
+        </StoreLabelSelection>
         <nav aria-label="Páginas de estoque" className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <p>{count} {count === 1 ? "produto" : "produtos"} · Página {page} de {pages}</p>
           <div className="flex gap-2">

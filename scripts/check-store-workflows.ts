@@ -4,7 +4,8 @@ import { toBuffer } from "@bwip-js/node";
 import { can, canAccessAdminPath } from "../src/lib/admin-permissions";
 import { prisma } from "../src/lib/prisma";
 import { closeStoreCash, openStoreCash, recordCounterSale, returnCounterSale } from "../src/lib/store-operations";
-import { calculatePricing, parsePricingPercentage } from "../src/lib/store-pricing";
+import { parseLabelBatch } from "../src/lib/store-label-batch";
+import { calculatePricing, parsePricingPercentage, reviewPricing } from "../src/lib/store-pricing";
 import { cancelStoreQuote, quoteExpired, saveStoreQuote } from "../src/lib/store-quotes";
 
 async function main() {
@@ -20,11 +21,24 @@ async function main() {
   assert.equal(can("seller", "manageUsers"), false);
   assert.equal(can("unknown", "manageUsers"), false);
   assert.equal(can("owner", "manageUsers"), true);
+  const combined = { role: "stock", extraRoles: ["cashier", "owner"] };
+  assert.equal(canAccessAdminPath(combined, "/admin/operacao/estoque"), true);
+  assert.equal(canAccessAdminPath(combined, "/admin/operacao/caixa"), true);
+  assert.equal(can(combined, "manageUsers"), false);
+  assert.equal(can({ role: "unknown", extraRoles: ["cashier"] }, "manageCash"), false);
 
   const pricing = { purchaseCost: 13_000, purchaseFees: 0, overhead: 1_500, taxes: 900, sellingFees: 300, profitMargin: 4_600 };
   const calculated = calculatePricing(pricing);
   assert.equal(calculated?.suggested, 48_149);
   assert.equal(calculated?.minimum, 17_809);
+  assert.equal(reviewPricing(17_808, pricing).status, "abaixo-minimo");
+  assert.equal(reviewPricing(48_148, pricing).status, "abaixo-meta");
+  assert.equal(reviewPricing(48_149, pricing).status, "na-meta");
+  assert.deepEqual(reviewPricing(48_149, null), { status: "sem-custo", margin: null });
+  assert.deepEqual(parseLabelBatch({ itens: "abc,def,abc", copias: "2", papel: "termica" }), { ids: ["abc", "def"], copies: 2, paper: "termica" });
+  assert.equal(parseLabelBatch({ itens: "abc", copias: "11" }), null);
+  assert.equal(parseLabelBatch({ itens: "abc, invalid" }), null);
+  assert.equal(parseLabelBatch({ itens: Array.from({ length: 25 }, (_, i) => "item" + i).join(","), copias: "10" }), null);
   assert.equal(calculatePricing({ ...pricing, profitMargin: 7300 }), null);
   assert.equal(parsePricingPercentage("12,34"), 1234);
   assert.ok(Number.isNaN(parsePricingPercentage("10.001")));

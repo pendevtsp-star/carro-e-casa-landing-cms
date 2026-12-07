@@ -75,7 +75,7 @@ function ranked(items: { label: string; count: number }[]) {
 
 export default async function MetricsPage({ searchParams }: { searchParams: Promise<MetricsParams> }) {
   const user = await requireCapability("viewMetrics");
-  const includeSales = can(user.role, "manageOrders");
+  const includeSales = can(user, "manageOrders");
   const params = Object.fromEntries(Object.entries(await searchParams).filter(([, value]) => typeof value === "string" && value)) as MetricsParams;
   const now = new Date();
   const range = getMetricsRange(params, now);

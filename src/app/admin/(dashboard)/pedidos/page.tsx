@@ -74,7 +74,6 @@ export default async function OrdersPage({ searchParams }: {
   ]);
   return (
     <AdminPage title="Pedidos online" description="Confirme os pedidos do WhatsApp e acompanhe o pagamento e a entrega." saved={query.saved === "1"}>
-      {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       <section className={adminPanel} aria-label="Etapas dos pedidos">
         <h2 className="text-lg font-bold">Etapas dos pedidos</h2>
         <nav className="flex flex-wrap items-center gap-2" aria-label="Etapas dos pedidos">
@@ -166,7 +165,7 @@ export default async function OrdersPage({ searchParams }: {
             )}
             {order.status === "CONFIRMED" && (
               <div className="flex flex-wrap items-start gap-3">
-                <CopyText label="Copiar confirmação" value={[
+                <CopyText notification label="Copiar confirmação" value={[
                   "*Pedido " + order.code + " confirmado — Carro & Casa*",
                   "*Total* " + money(order.total ?? 0) + " · " + orderPaymentLabel(order.payment, order.installments, order.total),
                   order.minimumInstallment != null ? "*Parcela mínima* " + money(order.minimumInstallment) : "",

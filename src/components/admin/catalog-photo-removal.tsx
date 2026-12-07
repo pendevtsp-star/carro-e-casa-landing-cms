@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { Trash2 } from "lucide-react";
 import { useId, useRef, useState, useTransition } from "react";
 import { deleteCatalogPhotos } from "@/app/admin/catalog-actions";
@@ -47,7 +49,7 @@ export function CatalogPhotoRemoval({ id, cover, gallery }: CatalogPhotos & { id
         <p id={title + "-descricao"} className="mt-2 text-sm text-neutral-700">
           As fotos selecionadas serão retiradas deste produto. Se a capa for excluída, a próxima foto da galeria vira a capa. Quando não restar nenhuma foto, a loja exibirá a imagem padrão.
         </p>
-        {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
+        <Notification message={error} tone="error" />
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
             className={adminAction}>Cancelar</button>

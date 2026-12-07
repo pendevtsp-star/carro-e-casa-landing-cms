@@ -1,6 +1,8 @@
 
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useState, useTransition } from "react";
 import { prepareCustomerRecovery } from "@/app/admin/catalog-actions";
 import { adminAction } from "@/components/admin/admin-controls";
@@ -25,10 +27,11 @@ export function CatalogRecoveryLink({ orderId, phone }: { orderId: string; phone
           } catch { setError("Não foi possível gerar o link. Tente novamente."); }
         })}>{pending ? "Gerando…" : "Gerar link de recuperação"}</button>
       {link && <>
-        <CopyText value={link} label="Copiar link para o WhatsApp" />
+        <Notification message="Link de recuperação gerado." tone="success" />
+        <CopyText notification value={link} label="Copiar link para o WhatsApp" />
         <p className="text-xs text-neutral-700">O link vale por 15 minutos e só pode ser usado uma vez.</p>
       </>}
-      {error && <p role="alert" className="text-red-800">{error}</p>}
+      <Notification message={error} tone="error" />
     </div>
   );
 }

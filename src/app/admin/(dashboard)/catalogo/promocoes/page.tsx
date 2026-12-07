@@ -49,7 +49,6 @@ export default async function PromotionsPage({ searchParams }: {
       {products.length > 0 && <Button href={pagePath + "#editar-promocao"}><Plus className="size-4" aria-hidden /> Nova promoção</Button>}
       {settings.enabled && <Button variant="secondary" href="/loja?promocao=1">Ver ofertas na loja <ArrowUpRight className="size-4" aria-hidden /></Button>}
     </>}>
-      {params.erro && <Alert tone="warning">{params.erro}</Alert>}
       {products.length > 0 && (
         <section id="editar-promocao" className={adminPanel + " scroll-mt-24"}>
           <div className="flex flex-wrap items-center justify-between gap-2">

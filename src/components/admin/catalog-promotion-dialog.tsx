@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Tag } from "lucide-react";
 import { saveCatalogPromotionDialogAction } from "@/app/admin/catalog-actions";
@@ -65,7 +67,7 @@ export function CatalogPromotionDialog({ id, name, ...promotion }: PromotionSnap
                 </div>
               </details>
             </fieldset>
-            {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+            <Notification message={error} tone="error" />
             <div className="flex justify-end gap-2">
               <button type="button" disabled={pending} onClick={() => dialog.current?.close()}
                 className={adminAction}>Cancelar</button>

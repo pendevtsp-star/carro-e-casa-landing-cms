@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, FileUp, RotateCcw } from "lucide-react";
 import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { applyStockFileAction, countStockAction, previewStockFileAction } from "@/app/admin/store-actions";
 import { adminAction, adminPanel } from "@/components/admin/admin-controls";
-import { Alert } from "@/components/admin/alert";
+import { Notification } from "@/components/admin/toast";
 import { AdminBadge, adminTones } from "@/components/admin/admin-visual";
 import { cn } from "@/lib/utils";
 import { FormInput } from "@/components/admin/form-input";
@@ -20,8 +20,8 @@ export function PhysicalCountForm({ product }: { product: { id: string; physical
       <FormInput name="quantity" label="Quantidade contada" type="number" min={0} max={1_000_000} step={1}
         defaultValue={product.physicalStock ?? ""} required />
       <FormInput name="reason" label="Motivo" defaultValue="Conferência física" maxLength={160} minLength={2} required />
-      {state.error && <Alert tone="warning">{state.error}</Alert>}
-      {state.saved && <p className="text-sm font-semibold text-emerald-800" role="status">Saldo salvo</p>}
+      <Notification message={state.error} tone="error" trigger={state} />
+      <Notification message={state.saved ? "Saldo salvo." : null} tone="success" trigger={state} />
       <Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar saldo"}</Button>
     </form>
   </details>;
@@ -113,8 +113,8 @@ export function StoreStockImport() {
         </label>
         <Button type="submit" variant="secondary" disabled={pending}>Ver conferência</Button>
       </form>
-      {error && <Alert tone="warning">{error}</Alert>}
-      {saved > 0 && <Alert tone="success">{saved} {saved === 1 ? "saldo atualizado" : "saldos atualizados"}.</Alert>}
+      <Notification message={error} tone="error" />
+      <Notification message={saved > 0 ? saved + (saved === 1 ? " saldo atualizado." : " saldos atualizados.") : null} tone="success" />
       {rows.length > 0 && <>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-stone-700">{rows.length} linhas · {valid.length} diferenças · {rows.filter(row => row.error).length} para revisar</p>

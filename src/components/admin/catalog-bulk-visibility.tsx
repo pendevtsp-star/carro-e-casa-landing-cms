@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useId, useRef, useState, useTransition } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { saveAllCatalogVisibility } from "@/app/admin/catalog-actions";
@@ -33,7 +35,7 @@ export function CatalogBulkVisibility() {
           <EyeOff className="size-4" aria-hidden /> Desativar todos
         </button>
       </div>
-      <p role="status" className="text-sm font-semibold text-green-800" hidden={!feedback}>{feedback}</p>
+      <Notification message={feedback} tone="success" />
       <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={titleId + "-descricao"}
         onCancel={event => { if (pending) event.preventDefault(); }}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-neutral-200 bg-white p-5 text-brand-dark shadow-xl backdrop:bg-brand-dark/45 sm:p-6">
@@ -59,7 +61,7 @@ export function CatalogBulkVisibility() {
             {activate ? "Todos os produtos e kits serão exibidos na vitrine." : "Todos os produtos e kits serão ocultados da vitrine."}
             {" A ação inclui os itens fora dos filtros atuais."}
           </p>
-          {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+          <Notification message={error} tone="error" />
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
               className={adminAction}>Cancelar</button>

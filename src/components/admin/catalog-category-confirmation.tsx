@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useId, useRef, useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import { deleteCatalogCategory } from "@/app/admin/catalog-actions";
@@ -57,7 +59,7 @@ export function CatalogCategoryConfirmation({ name, count }: { name: string; cou
               {operation === "archive" && <p className="text-red-800">Combos de outras categorias que usam esses produtos ficarão indisponíveis até você ajustar a composição.</p>}
             </fieldset>
           )}
-          {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+          <Notification message={error} tone="error" />
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
               className={adminAction}>

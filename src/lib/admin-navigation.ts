@@ -3,7 +3,7 @@ import {
   ListTree, Package, Percent, ScanBarcode, Search, Settings, ShoppingBag, SlidersHorizontal, Star, Tags, TicketPercent, Truck, Users, Wallet, Printer,
   type LucideIcon,
 } from "lucide-react";
-import { canAccessAdminPath } from "@/lib/admin-permissions";
+import { canAccessAdminPath, type AdminAccess } from "@/lib/admin-permissions";
 
 type NavItem = { label: string; href: string; icon: LucideIcon };
 
@@ -45,14 +45,14 @@ const groups: { label: string; icon: LucideIcon; items: NavItem[] }[] = [
   ] },
 ];
 
-export function adminNavigation(role: string) {
+export function adminNavigation(access: AdminAccess | string) {
   return groups
-    .map(group => ({ ...group, items: group.items.filter(item => canAccessAdminPath(role, item.href)) }))
+    .map(group => ({ ...group, items: group.items.filter(item => canAccessAdminPath(access, item.href)) }))
     .filter(group => group.items.length);
 }
 
-export function currentAdminNavigation(role: string, pathname: string) {
-  return adminNavigation(role).flatMap(group => group.items.map(item => ({ item, group: group.label })))
+export function currentAdminNavigation(access: AdminAccess | string, pathname: string) {
+  return adminNavigation(access).flatMap(group => group.items.map(item => ({ item, group: group.label })))
     .filter(({ item }) => pathname === item.href || pathname.startsWith(item.href + "/"))
     .sort((a, b) => b.item.href.length - a.item.href.length)[0];
 }

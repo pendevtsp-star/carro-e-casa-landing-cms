@@ -86,23 +86,23 @@ function OrderQueue({ queue }: { queue: Awaited<ReturnType<typeof orderOverview>
   );
 }
 
-export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  const [user, params] = await Promise.all([getCurrentAdminUser(), searchParams]);
-  const ordersAllowed = can(user.role, "manageOrders");
-  const catalogAllowed = can(user.role, "manageCatalog");
-  const managesSite = can(user.role, "manageSite");
-  const managesContent = can(user.role, "manageContent");
-  const managesMedia = can(user.role, "manageMedia");
+export default async function AdminDashboardPage() {
+  const user = await getCurrentAdminUser();
+  const ordersAllowed = can(user, "manageOrders");
+  const catalogAllowed = can(user, "manageCatalog");
+  const managesSite = can(user, "manageSite");
+  const managesContent = can(user, "manageContent");
+  const managesMedia = can(user, "manageMedia");
   const period = overviewPeriod();
   const [orders, products, store, views, slides, content] = await Promise.all([
     ordersAllowed ? orderOverview(period) : null,
     catalogAllowed ? prisma.catalogProduct.count({ where: { active: true, archivedAt: null } }) : null,
     catalogAllowed ? catalogSettings() : null,
-    can(user.role, "viewMetrics") ? siteOverview(period) : null,
+    can(user, "viewMetrics") ? siteOverview(period) : null,
     managesMedia ? getCarouselSlides(false) : null,
     managesContent ? Promise.all([getBrands(false), getCategories(false), getFaqItems(false), getGoogleReviews(false)]) : null,
   ]);
-  const visibleLinks = links.filter(([, href]) => canAccessAdminPath(user.role, href));
+  const visibleLinks = links.filter(([, href]) => canAccessAdminPath(user, href));
   const pending = orders?.queue.filter(group => group.status === "PENDING").reduce((sum, group) => sum + group._count._all, 0) ?? 0;
   const orderCount = orders?.daily.reduce((sum, day) => sum + day.count, 0) ?? 0;
   const contentCounts = [
@@ -117,9 +117,6 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
 
   return (
     <AdminPage title="Visão geral">
-      {params.denied === "1" && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
-        Seu perfil não tem permissão para acessar aquela área.
-      </p>}
       <section className="grid gap-4 rounded-2xl bg-brand-dark p-5 text-white shadow-sm sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

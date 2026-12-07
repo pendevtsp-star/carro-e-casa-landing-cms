@@ -65,10 +65,9 @@ export default async function AdminCatalog({ searchParams }: {
   return (
     <AdminPage title="Produtos e estoque" description="Gerencie produtos, kits, preços e saldo para venda online." saved={query.saved === "1"} actions={<>
       <Button href="/admin/catalogo/novo"><Plus className="size-4" aria-hidden /> Novo produto ou kit</Button>
-      {can(user.role, "manageStore") && <Button href="/admin/operacao/estoque" variant="secondary">Estoque físico</Button>}
+      {can(user, "manageStore") && <Button href="/admin/operacao/estoque" variant="secondary">Estoque físico</Button>}
       {settings.enabled && <Button href="/loja" variant="secondary">Abrir loja <ArrowUpRight className="size-4" aria-hidden /></Button>}
     </>}>
-      {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       {!!categories.length && (
         <form className={adminPanel} action="/admin/catalogo">
           <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.5fr)]">

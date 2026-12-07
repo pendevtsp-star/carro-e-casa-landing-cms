@@ -3,7 +3,6 @@ import { CreditCard, ListTree, Percent, QrCode } from "lucide-react";
 import { saveCategoryCatalogDiscountRules, saveGlobalCatalogDiscountRules } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminAction, adminPanel } from "@/components/admin/admin-controls";
-import { Alert } from "@/components/admin/alert";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
@@ -39,7 +38,6 @@ export default async function CatalogDiscountRules({ searchParams }: {
       <Link href="#regra-geral" className={adminAction}><Percent className="size-4" aria-hidden /> Regra geral</Link>
       <Link href="#regras-categoria" className={adminAction}><ListTree className="size-4" aria-hidden /> Por categoria</Link>
     </>}>
-      {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       <form id="regra-geral" action={saveGlobalCatalogDiscountRules} className={adminPanel + " scroll-mt-24"}>
         <h2 className="flex items-center gap-2 text-lg font-bold"><Percent className="size-5 text-amber-800" aria-hidden /> Regra geral da loja</h2>
         <p className="text-sm text-neutral-700">

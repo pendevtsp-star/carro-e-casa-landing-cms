@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useId, useRef, useState, useTransition } from "react";
 import { removeCatalogPromotionAction } from "@/app/admin/catalog-actions";
 import { adminAction, adminDangerAction } from "@/components/admin/admin-controls";
@@ -43,7 +45,7 @@ export function CatalogPromotionConfirmation({ id, name, operation, snapshot, on
         <h2 id={titleId} className="text-lg font-bold">{confirmation.label}?</h2>
         <p id={titleId + "-produto"} className="mt-1 break-words text-sm font-semibold">{name}</p>
         <p id={titleId + "-descricao"} className="mt-3 text-sm leading-relaxed text-neutral-700">{confirmation.description}</p>
-        {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
+        <Notification message={error} tone="error" />
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" autoFocus disabled={pending} onClick={() => dialog.current?.close()}
             className={adminAction}>Voltar</button>

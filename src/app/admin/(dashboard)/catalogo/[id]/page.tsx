@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { saveCatalogProduct } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminAction, adminPanel } from "@/components/admin/admin-controls";
-import { Alert } from "@/components/admin/alert";
 import { CatalogKitFields } from "@/components/admin/catalog-kit-fields";
 import { CatalogPhotoRemoval } from "@/components/admin/catalog-photo-removal";
 import { PromotionFields } from "@/components/admin/promotion-fields";
@@ -38,8 +37,6 @@ export default async function ProductEditor({ params, searchParams }: {
     <AdminPage title={product ? product.name : "Cadastrar produto ou kit"} saved={query.saved === "1"} actions={
       <Button href="/admin/catalogo" variant="secondary"><ArrowLeft className="size-4" aria-hidden /> Voltar ao catálogo</Button>
     }>
-      {query.erro && <Alert tone="warning">{query.erro}</Alert>}
-      {query.saved && !product && <Alert tone="success">Item cadastrado. Volte à lista para editá-lo.</Alert>}
       <form action={saveCatalogProduct} className={adminPanel + " items-start gap-y-5 sm:grid-cols-2"}>
         {product && <>
           <input type="hidden" name="id" value={product.id} />

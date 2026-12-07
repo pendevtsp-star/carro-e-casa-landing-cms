@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Pencil, Plus, TicketPercent } from "lucide-react";
 import { saveCatalogCoupon } from "@/app/admin/catalog-actions";
+import { Notification } from "@/components/admin/toast";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminAction, adminPanel } from "@/components/admin/admin-controls";
-import { Alert } from "@/components/admin/alert";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/catalog/currency-input";
@@ -42,8 +42,7 @@ export default async function CouponsPage({ searchParams }: {
     <AdminPage title="Cupons" description="Gerencie os códigos de desconto, a validade e as condições de uso." saved={query.saved === "1"} actions={
       <Button href={path + "#editar-cupom"}><Plus className="size-4" aria-hidden /> Novo cupom</Button>
     }>
-      {query.erro && <Alert tone="warning">{query.erro}</Alert>}
-      {query.editar && !editing && !query.erro && <Alert tone="warning">Cupom não encontrado.</Alert>}
+      <Notification message={query.editar && !editing && !query.erro ? "Cupom não encontrado." : null} tone="warning" />
       <section id="editar-cupom" className={adminPanel + " scroll-mt-24"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-bold"><TicketPercent className="size-5 shrink-0 text-amber-800" aria-hidden />

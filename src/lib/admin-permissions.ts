@@ -2,6 +2,9 @@ export const adminRoles = ["owner", "admin", "seller", "cashier", "stock", "edit
 
 export type AdminRole = (typeof adminRoles)[number];
 
+export const operationalRoles = ["seller", "cashier", "stock", "editor", "media", "catalog"] as const satisfies readonly AdminRole[];
+export type AdminAccess = { role: string; extraRoles?: readonly string[] };
+
 export type AdminCapability =
   | "manageSite"
   | "manageContent"
@@ -57,23 +60,32 @@ export function normalizeAdminRole(role?: string | null): AdminRole {
   return adminRoles.includes(role as AdminRole) ? (role as AdminRole) : "editor";
 }
 
-export function can(role: string | null | undefined, capability: AdminCapability) {
-  return adminRoles.includes(role as AdminRole) && permissions[role as AdminRole].includes(capability);
+export function additionalAdminRoles(role: string, selected: readonly string[] = []) {
+  if (role === "owner" || role === "admin") return [];
+  return operationalRoles.filter(candidate => candidate !== role && selected.includes(candidate));
 }
 
-export function canAccessAdminPath(role: string | null | undefined, href: string) {
+export function can(access: AdminAccess | string | null | undefined, capability: AdminCapability) {
+  const role = typeof access === "string" ? access : access?.role;
+  if (!adminRoles.includes(role as AdminRole)) return false;
+  if (permissions[role as AdminRole].includes(capability)) return true;
+  return typeof access === "object" && access !== null && additionalAdminRoles(role!, access.extraRoles)
+    .some(extra => permissions[extra].includes(capability));
+}
+
+export function canAccessAdminPath(access: AdminAccess | string | null | undefined, href: string) {
   if (href === "/admin") return true;
-  if (href === "/admin/catalogo" || href.startsWith("/admin/catalogo/")) return can(role, "manageCatalog");
+  if (href === "/admin/catalogo" || href.startsWith("/admin/catalogo/")) return can(access, "manageCatalog");
   if (href.startsWith("/admin/operacao/")) {
-    if (/^\/admin\/operacao\/(balcao|orcamentos)(?:\/|$)/.test(href)) return can(role, "operateCounter");
-    if (/^\/admin\/operacao\/caixa(?:\/|$)/.test(href)) return can(role, "manageCash");
-    if (/^\/admin\/operacao\/estoque(?:\/|$)/.test(href)) return can(role, "manageStock");
-    return can(role, "manageStore");
+    if (/^\/admin\/operacao\/(balcao|orcamentos)(?:\/|$)/.test(href)) return can(access, "operateCounter");
+    if (/^\/admin\/operacao\/caixa(?:\/|$)/.test(href)) return can(access, "manageCash");
+    if (/^\/admin\/operacao\/estoque(?:\/|$)/.test(href)) return can(access, "manageStock");
+    return can(access, "manageStore");
   }
-  if (href === "/admin/pedidos") return can(role, "manageOrders");
-  if (href === "/admin/usuarios") return can(role, "manageUsers");
-  if (href === "/admin/metricas") return can(role, "viewMetrics");
-  if (["/admin/configuracoes", "/admin/seo"].includes(href)) return can(role, "manageSite");
-  if (["/admin/midia", "/admin/carrossel"].includes(href)) return can(role, "manageMedia");
-  return can(role, "manageContent");
+  if (href === "/admin/pedidos") return can(access, "manageOrders");
+  if (href === "/admin/usuarios") return can(access, "manageUsers");
+  if (href === "/admin/metricas") return can(access, "viewMetrics");
+  if (["/admin/configuracoes", "/admin/seo"].includes(href)) return can(access, "manageSite");
+  if (["/admin/midia", "/admin/carrossel"].includes(href)) return can(access, "manageMedia");
+  return can(access, "manageContent");
 }

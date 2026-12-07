@@ -6,12 +6,13 @@ import { ChevronDown, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { logoutAction } from "@/app/admin/actions";
 import { adminNavigation, adminOverview, currentAdminNavigation } from "@/lib/admin-navigation";
+import type { AdminAccess } from "@/lib/admin-permissions";
 import { cn } from "@/lib/utils";
 
-export function AdminSidebar({ role, onNavigate }: { role: string; onNavigate?: () => void }) {
+export function AdminSidebar({ access, onNavigate }: { access: AdminAccess; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const sections = adminNavigation(role);
-  const active = currentAdminNavigation(role, pathname);
+  const sections = adminNavigation(access);
+  const active = currentAdminNavigation(access, pathname);
   const openGroup = active?.group ?? sections[0]?.label;
   const navClass = "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium outline-offset-2 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-brand";
   const activeClass = "bg-brand/15 font-semibold text-brand hover:bg-brand/20";

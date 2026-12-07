@@ -9,7 +9,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { signIn, signOut } from "@/auth";
 import { requireCapability } from "@/lib/admin-auth";
 import { issueAdminPasswordReset, redeemAdminPasswordReset } from "@/lib/admin-password-reset";
-import { adminRoles } from "@/lib/admin-permissions";
+import { additionalAdminRoles, adminRoles, operationalRoles } from "@/lib/admin-permissions";
 import {
   fetchBusinessProfileReviews,
   findFirstBusinessLocation,
@@ -770,18 +770,20 @@ export async function saveAdminUser(formData: FormData) {
     name: shortText.max(120),
     email: z.string().email().max(254),
     role: z.enum(adminRoles),
+    extraRoles: z.array(z.enum(operationalRoles)).max(operationalRoles.length),
     institutionalEmail: z.string().email().max(254).nullable(),
     isActive: z.boolean(),
   }).safeParse({
     name: formString(formData, "name"),
     email: formString(formData, "email").toLowerCase(),
     role: formString(formData, "role"),
+    extraRoles: formData.getAll("extraRoles"),
     institutionalEmail: emptyToNull(formData.get("institutionalEmail")),
     isActive: formBool(formData, "isActive"),
   });
   const fail = (text: string): never => redirect("/admin/usuarios?erro=" + encodeURIComponent(text));
   if (!data.success) fail("Confira o nome, e-mail e perfil de acesso.");
-  const member = data.data!;
+  const member = { ...data.data!, extraRoles: additionalAdminRoles(data.data!.role, data.data!.extraRoles) };
   if ((!id || password) && (password.length < 12 || Buffer.byteLength(password, "utf8") > 72)) {
     fail("Use uma senha de pelo menos 12 caracteres e até 72 bytes.");
   }
@@ -792,7 +794,8 @@ export async function saveAdminUser(formData: FormData) {
   const passwordHash = password ? await hash(password, 12) : undefined;
   try {
     if (current) {
-      const revoke = Boolean(passwordHash || member.role !== current.role || !member.isActive || member.email !== current.email);
+      const rolesChanged = member.role !== current.role || JSON.stringify(member.extraRoles) !== JSON.stringify(current.extraRoles);
+      const revoke = Boolean(passwordHash || rolesChanged || !member.isActive || member.email !== current.email);
       const changed = await prisma.adminUser.updateMany({
         where: { id, updatedAt: current.updatedAt },
         data: {

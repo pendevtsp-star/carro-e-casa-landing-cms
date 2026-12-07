@@ -4,7 +4,6 @@ import { ChevronDown, Clock3, CreditCard, MapPin, Store, Trash2 } from "lucide-r
 import { deleteCatalogZone, saveCatalogSettings } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminAction, adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
-import { Alert } from "@/components/admin/alert";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { DeliveryZoneForm } from "@/components/admin/delivery-zone-form";
 import { CurrencyInput } from "@/components/catalog/currency-input";
@@ -24,7 +23,6 @@ export default async function CatalogSettingsPage({ searchParams }: { searchPara
       <Link href="#formas-de-pagamento" className={adminAction}><CreditCard className="size-4" aria-hidden /> Pagamentos</Link>
       <Link href="#regioes-de-entrega" className={adminAction}><MapPin className="size-4" aria-hidden /> Regiões de entrega</Link>
     </>}>
-      {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       <form action={saveCatalogSettings} className={adminPanel}>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-brand/10 p-3 sm:p-4">
           <h2 className="flex items-center gap-2 font-bold"><Store className="size-5 text-amber-800" aria-hidden /> Loja online</h2>

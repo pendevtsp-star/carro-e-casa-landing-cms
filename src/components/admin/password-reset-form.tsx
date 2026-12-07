@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useSyncExternalStore } from "react";
 import { resetAdminPassword } from "@/app/admin/actions";
+import { Notification } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 
 function subscribe(listener: () => void) {
@@ -18,9 +19,8 @@ export function PasswordResetForm() {
   if (state.ok || !token) {
     return (
       <div className="grid gap-4">
-        <p role={state.ok ? "status" : undefined} className="text-sm text-neutral-700">
-          {state.ok ? state.message : "Peça a um administrador da loja um link individual de redefinição e abra-o para escolher sua senha."}
-        </p>
+        {state.ok ? <Notification message={state.message} tone="success" trigger={state} /> :
+          <p className="text-sm text-neutral-700">Peça a um administrador da loja um link individual de redefinição e abra-o para escolher sua senha.</p>}
         <Link href="/admin/login" className="w-fit text-sm font-semibold underline underline-offset-4">Ir para o login</Link>
       </div>
     );
@@ -40,7 +40,7 @@ export function PasswordResetForm() {
         <input name="confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={72}
           className={inputClass} required />
       </label>
-      {state.message && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{state.message}</p>}
+      <Notification message={state.message} tone="error" trigger={state} />
       <Button type="submit" disabled={pending}>{pending ? "Salvando…" : "Salvar nova senha"}</Button>
     </form>
   );

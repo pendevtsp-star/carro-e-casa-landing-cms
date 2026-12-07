@@ -1,11 +1,12 @@
 "use client";
 
-import { Calculator, CircleDollarSign, Percent } from "lucide-react";
+import { CircleDollarSign, Percent } from "lucide-react";
 import { useActionState, useState } from "react";
 import { saveMarkupAction } from "@/app/admin/store-actions";
 import { Alert } from "@/components/admin/alert";
+import { Notification } from "@/components/admin/toast";
 import { adminAction, adminPanel } from "@/components/admin/admin-controls";
-import { AdminMeasure, AdminSectionTitle } from "@/components/admin/admin-visual";
+import { AdminMeasure } from "@/components/admin/admin-visual";
 import { cn } from "@/lib/utils";
 import { CurrencyInput } from "@/components/catalog/currency-input";
 import { money } from "@/lib/catalog";
@@ -29,7 +30,6 @@ export function StoreMarkupForm({ product, initial, version }: {
     <input type="hidden" name="productId" value={product.id} />
     <input type="hidden" name="expectedPrice" value={product.price} />
     <input type="hidden" name="pricingVersion" value={version} />
-    <AdminSectionTitle icon={Calculator} tone="violet">{product.name}</AdminSectionTitle>
     <fieldset className="grid min-w-0 gap-3 rounded-xl border border-sky-200 bg-sky-50/70 px-3 pt-2 pb-3 sm:grid-cols-2">
       <legend className="px-1.5 text-sm font-bold text-sky-950">Custo por unidade</legend>
       <CurrencyInput label="Custo de compra" name="purchaseCost" cents={initial?.purchaseCost}
@@ -57,8 +57,8 @@ export function StoreMarkupForm({ product, initial, version }: {
     </dl>
     {result && <p className="text-sm text-stone-700">Custo total de {money(result.cost)} por unidade. Markup sugerido de {decimal.format(result.multiplier)}×.</p>}
     {!result && values.purchaseCost > 0 && <Alert tone="warning">Confira os percentuais. Despesas e margem precisam somar menos de 100%.</Alert>}
-    {state.error && <Alert tone="warning">{state.error}</Alert>}
-    {state.saved && <Alert tone="success">Cálculo salvo.</Alert>}
+    <Notification message={state.error} tone="error" trigger={state} />
+    <Notification message={state.saved ? "Cálculo salvo." : null} tone="success" trigger={state} />
     <div className="flex flex-wrap gap-2">
       <button className={adminAction} type="submit" disabled={pending || !result}>Salvar cálculo</button>
       <button className={cn(adminAction, "border-amber-300 bg-brand text-brand-dark hover:bg-amber-300")} type="submit" name="publish" value="yes"

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Copy, Mail } from "lucide-react";
 
+import { useAdminNotification } from "@/components/admin/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -11,14 +11,17 @@ type InstitutionalEmailCardProps = {
 };
 
 export function InstitutionalEmailCard({ email }: InstitutionalEmailCardProps) {
-  const [copied, setCopied] = useState(false);
+  const notify = useAdminNotification();
 
   async function copyEmail() {
     if (!email) return;
 
-    await navigator.clipboard.writeText(email);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(email);
+      notify("E-mail copiado.", "success");
+    } catch {
+      notify("Selecione o endereço de e-mail para copiar manualmente.", "warning");
+    }
   }
 
   return (
@@ -52,7 +55,7 @@ export function InstitutionalEmailCard({ email }: InstitutionalEmailCardProps) {
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-brand-dark/15 bg-white px-4 text-sm font-semibold text-brand-dark transition hover:border-brand-dark/35 hover:bg-brand/10"
           >
             <Copy className="size-4" aria-hidden />
-            {copied ? "Copiado" : "Copiar e-mail"}
+            Copiar e-mail
           </button>
         ) : null}
       </div>

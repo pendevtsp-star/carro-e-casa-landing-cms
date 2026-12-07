@@ -43,7 +43,7 @@ export default async function MidiaPage({ searchParams }: PageProps) {
               <p className="text-xs text-stone-600 tabular-nums">
                 {asset.width || "?"}x{asset.height || "?"} · {Math.round(asset.size / 1024)} KB
               </p>
-              <CopyText label="Copiar URL" value={asset.url} />
+              <CopyText notification label="Copiar URL" value={asset.url} />
             </div>
           </Card>
         ))}

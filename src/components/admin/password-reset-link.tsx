@@ -1,5 +1,7 @@
 "use client";
 
+import { Notification } from "@/components/admin/toast";
+
 import { useState, useTransition } from "react";
 import { createAdminPasswordResetLink } from "@/app/admin/actions";
 import { CopyText } from "@/components/catalog/copy-text";
@@ -30,11 +32,12 @@ export function PasswordResetLink({ userId }: { userId: string }) {
             }
           });
         }}>{pending ? "Gerando…" : "Gerar link para redefinir senha"}</button>
-      {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+      <Notification message={error} tone="error" />
       {link && (
         <div className="grid gap-2">
-          <p role="status" className="text-sm text-neutral-700">Link de uso único, válido por 24 horas. Envie somente ao titular da conta.</p>
-          <CopyText value={link} label="Copiar link de redefinição" />
+          <Notification message="Link de redefinição gerado." tone="success" />
+          <p className="text-sm text-neutral-700">Link de uso único, válido por 24 horas. Envie somente ao titular da conta.</p>
+          <CopyText notification value={link} label="Copiar link de redefinição" />
         </div>
       )}
     </div>
