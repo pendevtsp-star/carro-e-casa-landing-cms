@@ -66,11 +66,12 @@ export function CatalogStockEdit({ id, name, stock }: { id: string; name: string
             <p className="mt-1 text-sm text-neutral-600">{name}</p>
           </div>
           <label className="grid gap-1 text-sm font-semibold">
-            Quantidade para venda online
+            Limite para venda online
             <input type="number" min={0} max={1_000_000} step={1} required autoFocus
               className="h-11 rounded-md border border-neutral-400 px-3" value={draft}
               onChange={event => setDraft(event.target.value)} disabled={pending} />
           </label>
+          <p className="text-xs text-neutral-600">Quando houver contagem física, o site também respeita esse saldo.</p>
           {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" disabled={pending} onClick={() => dialog.current?.close()}

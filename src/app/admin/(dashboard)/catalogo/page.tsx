@@ -15,6 +15,7 @@ import { CatalogPagination } from "@/components/catalog/catalog-pagination";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
+import { can } from "@/lib/admin-permissions";
 import { promotionStatus } from "@/lib/catalog-promotions";
 import { money } from "@/lib/catalog";
 import { catalogCategoryNames, catalogSettings, productInclude, publicProduct } from "@/lib/catalog-data";
@@ -31,7 +32,7 @@ const catalogOrderOptions = [
 export default async function AdminCatalog({ searchParams }: {
   searchParams: Promise<{ saved?: string; erro?: string; busca?: string; categoria?: string; foto?: string; ordenacao?: string; pagina?: string }>;
 }) {
-  await requireCapability("manageCatalog");
+  const user = await requireCapability("manageCatalog");
   const [query, settings, categories] = await Promise.all([searchParams, catalogSettings(), catalogCategoryNames()]);
   const search = typeof query.busca === "string" ? query.busca.trim().slice(0, 120) : "";
   const category = typeof query.categoria === "string" && categories.includes(query.categoria) ? query.categoria : "";
@@ -43,7 +44,7 @@ export default async function AdminCatalog({ searchParams }: {
     category: category || undefined,
     archivedAt: null,
     imageUrl: photo === "com" ? { not: "" } : photo === "sem" ? "" : undefined,
-    OR: search ? [{ name: match }, { code: match }] : undefined,
+    OR: search ? [{ name: match }, { code: match }, { barcode: search }] : undefined,
   };
   const total = await prisma.catalogProduct.count({ where });
   const pageSize = 50;
@@ -64,6 +65,7 @@ export default async function AdminCatalog({ searchParams }: {
   return (
     <AdminPage title="Produtos e estoque" description="Gerencie produtos, kits, preços e saldo para venda online." saved={query.saved === "1"} actions={<>
       <Button href="/admin/catalogo/novo"><Plus className="size-4" aria-hidden /> Novo produto ou kit</Button>
+      {can(user.role, "manageStore") && <Button href="/admin/operacao/estoque" variant="secondary">Estoque físico</Button>}
       {settings.enabled && <Button href="/loja" variant="secondary">Abrir loja <ArrowUpRight className="size-4" aria-hidden /></Button>}
     </>}>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
@@ -126,9 +128,18 @@ export default async function AdminCatalog({ searchParams }: {
                       </div>
                     </td>
                     <td className="px-2">
-                      {product.isKit ? <span title="Saldo calculado pelos componentes do kit">{view.stock}</span>
-                        : <CatalogStockEdit id={product.id} name={product.name} stock={view.stock} />}
-                      {product.inventoryQuantity != null && <p className="whitespace-nowrap text-xs text-neutral-600">Inventário: {product.inventoryQuantity}</p>}
+                      {product.isKit ? <span title="Saldo calculado pelos componentes do kit">{view.stock}</span> : (
+                        <div className="grid justify-items-start gap-1 whitespace-nowrap">
+                          {product.physicalStock !== null && <p className="text-xs font-semibold">{view.stock} disponíveis</p>}
+                          <div className="flex items-center gap-1.5">
+                            {product.physicalStock !== null && <span className="text-xs text-neutral-600">Limite</span>}
+                            <CatalogStockEdit id={product.id} name={product.name} stock={product.stock} />
+                          </div>
+                          {product.physicalStock !== null
+                            ? <p className="text-xs text-neutral-600">Físico: {product.physicalStock}</p>
+                            : product.inventoryQuantity !== null && <p className="text-xs text-neutral-600">Inventário: {product.inventoryQuantity}</p>}
+                        </div>
+                      )}
                     </td>
                     <td className="px-2"><CatalogVisibility id={product.id} name={product.name} active={product.active} /></td>
                   </tr>;

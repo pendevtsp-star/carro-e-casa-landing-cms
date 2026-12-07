@@ -9,7 +9,8 @@ export type AdminCapability =
   | "manageUsers"
   | "viewMetrics"
   | "manageCatalog"
-  | "manageOrders";
+  | "manageOrders"
+  | "manageStore";
 
 export const roleLabels: Record<AdminRole, string> = {
   owner: "Sócio / proprietário",
@@ -28,8 +29,8 @@ export const roleDescriptions: Record<AdminRole, string> = {
 };
 
 const permissions: Record<AdminRole, AdminCapability[]> = {
-  owner: ["manageSite", "manageContent", "manageMedia", "manageUsers", "viewMetrics", "manageCatalog", "manageOrders"],
-  admin: ["manageSite", "manageContent", "manageMedia", "manageUsers", "viewMetrics", "manageCatalog", "manageOrders"],
+  owner: ["manageSite", "manageContent", "manageMedia", "manageUsers", "viewMetrics", "manageCatalog", "manageOrders", "manageStore"],
+  admin: ["manageSite", "manageContent", "manageMedia", "manageUsers", "viewMetrics", "manageCatalog", "manageOrders", "manageStore"],
   editor: ["manageContent", "manageMedia", "viewMetrics"],
   media: ["manageMedia"],
   catalog: ["manageCatalog", "manageOrders"],
@@ -40,12 +41,14 @@ export function normalizeAdminRole(role?: string | null): AdminRole {
 }
 
 export function can(role: string | null | undefined, capability: AdminCapability) {
+  if (capability === "manageStore" && !adminRoles.includes(role as AdminRole)) return false;
   return permissions[normalizeAdminRole(role)].includes(capability);
 }
 
 export function canAccessAdminPath(role: string | null | undefined, href: string) {
   if (href === "/admin") return true;
   if (href === "/admin/catalogo" || href.startsWith("/admin/catalogo/")) return can(role, "manageCatalog");
+  if (href.startsWith("/admin/operacao/")) return can(role, "manageStore");
   if (href === "/admin/pedidos") return can(role, "manageOrders");
   if (href === "/admin/usuarios") return can(role, "manageUsers");
   if (href === "/admin/metricas") return can(role, "viewMetrics");

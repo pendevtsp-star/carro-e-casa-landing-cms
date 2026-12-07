@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { ArrowDownToLine, ClipboardList, PackagePlus, Search } from "lucide-react";
+import type { Prisma } from "@/generated/prisma/client";
+import { adminAction, adminNameLink, adminPanel } from "@/components/admin/admin-controls";
+import { AdminPage } from "@/components/admin/admin-page";
+import { FormInput, FormSelect } from "@/components/admin/form-input";
+import { PhysicalCountForm, StoreStockImport } from "@/components/admin/store-inventory-forms";
+import { Button } from "@/components/ui/button";
+import { requireCapability } from "@/lib/admin-auth";
+import { stockMovementLabels, storeDateTime } from "@/lib/store-labels";
+import { onlineAvailable } from "@/lib/store-stock";
+import { prisma } from "@/lib/prisma";
+
+const stockPath = "/admin/operacao/estoque";
+const pageSize = 20;
+
+export default async function StockPage({ searchParams }: {
+  searchParams: Promise<{ busca?: string; saldo?: string; pagina?: string }>;
+}) {
+  await requireCapability("manageStore");
+  const { busca, saldo, pagina } = await searchParams;
+  const term = typeof busca === "string" ? busca.trim().slice(0, 120) : "";
+  const stockFilter = saldo === "sem-contagem" || saldo === "zerado" ? saldo : "";
+  const where: Prisma.CatalogProductWhereInput = {
+    archivedAt: null, isKit: false,
+    ...(stockFilter ? { physicalStock: stockFilter === "sem-contagem" ? null : 0 } : {}),
+    ...(term ? { OR: [
+      { name: { contains: term, mode: "insensitive" } },
+      { code: { contains: term, mode: "insensitive" } }, { barcode: term },
+    ] } : {}),
+  };
+  const count = await prisma.catalogProduct.count({ where });
+  const pages = Math.max(1, Math.ceil(count / pageSize));
+  const page = /^[1-9]\d{0,5}$/.test(pagina ?? "") ? Math.min(Number(pagina), pages) : 1;
+  const [products, movements] = await Promise.all([
+    prisma.catalogProduct.findMany({
+      where, orderBy: [{ name: "asc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize,
+    }),
+    prisma.storeStockMovement.findMany({
+      ...(term ? { where: { product: where } } : {}), orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20,
+      include: { product: { select: { code: true, name: true } } },
+    }),
+  ]);
+  function pageUrl(number: number) {
+    return stockPath + "?" + new URLSearchParams({ busca: term, saldo: stockFilter, pagina: String(number) });
+  }
+
+  return (
+    <AdminPage title="Estoque físico" description="Confira as unidades da loja. As vendas de balcão e os pedidos online confirmados usam este saldo."
+      actions={<>
+        <Button href="/admin/catalogo/novo" variant="secondary"><PackagePlus className="size-4" aria-hidden /> Cadastrar produto</Button>
+        <a href={stockPath + "/exportar"} download className={adminAction}><ArrowDownToLine className="size-4" aria-hidden /> Baixar planilha</a>
+      </>}>
+      <StoreStockImport />
+      <section className={adminPanel} aria-labelledby="stock-position">
+        <h2 className="text-lg font-bold" id="stock-position">Posição de estoque</h2>
+        <form action={stockPath} className="flex flex-wrap items-end gap-2">
+          <FormInput label="Produto, código ou código de barras" name="busca" defaultValue={term} placeholder="Buscar produto" className="min-w-56 flex-1" />
+          <FormSelect label="Saldo físico" name="saldo" defaultValue={stockFilter} options={[
+            { value: "", label: "Todos os saldos" }, { value: "sem-contagem", label: "Sem contagem" }, { value: "zerado", label: "Zerado" },
+          ]} />
+          <Button type="submit" variant="secondary"><Search className="size-4" aria-hidden /> Buscar</Button>
+          {(term || stockFilter) && <Button href={stockPath} variant="secondary">Limpar</Button>}
+        </form>
+        {!products.length ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-stone-600">Nenhum produto encontrado.</p>
+          : <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-left text-sm">
+              <thead className="bg-stone-100"><tr><th scope="col" className="p-3">Produto</th><th scope="col" className="p-3">Saldo físico</th>
+                <th scope="col" className="p-3">Disponível online</th><th scope="col" className="p-3">Conferência</th></tr></thead>
+              <tbody>{products.map(product => <tr key={product.id} className="border-b border-line align-top">
+                <th scope="row" className="p-3 font-normal">
+                  <Link href={"/admin/catalogo/" + product.id} className={adminNameLink}>{product.name}</Link>
+                  <span className="mt-0.5 block text-xs text-stone-600">{product.code}{product.barcode ? " · " + product.barcode : ""} · {product.inventoryUnit}</span>
+                </th>
+                <td className="p-3 font-semibold tabular-nums">{product.physicalStock === null
+                  ? <span className="rounded-md bg-amber-100 px-2 py-1 text-xs text-amber-900">Sem contagem</span> : product.physicalStock}</td>
+                <td className="p-3 tabular-nums">{product.active ? onlineAvailable(product) : "Oculto"}</td>
+                <td className="p-2"><PhysicalCountForm product={{ id: product.id, physicalStock: product.physicalStock }} /></td>
+              </tr>)}</tbody>
+            </table>
+          </div>}
+        <nav aria-label="Páginas de estoque" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p>{count} {count === 1 ? "produto" : "produtos"} · Página {page} de {pages}</p>
+          <div className="flex gap-2">
+            {page > 1 && <Button variant="secondary" href={pageUrl(page - 1)}>Anterior</Button>}
+            {page < pages && <Button variant="secondary" href={pageUrl(page + 1)}>Próxima</Button>}
+          </div>
+        </nav>
+      </section>
+      <section className={adminPanel} aria-labelledby="stock-movements">
+        <h2 className="flex items-center gap-2 text-lg font-bold" id="stock-movements"><ClipboardList className="size-5" aria-hidden /> Movimentações recentes</h2>
+        {movements.length === 0 ? <p className="text-sm text-stone-600">As conferências, vendas e devoluções aparecem aqui.</p>
+          : <ul className="divide-y divide-line">{movements.map(movement => <li key={movement.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+            <div>
+              <p className="font-semibold">{movement.product.name}</p>
+              <p className="text-sm text-stone-600">{stockMovementLabels[movement.kind]} · {storeDateTime.format(movement.createdAt)}
+                {movement.reference ? " · " + movement.reference : ""}{movement.operator ? " · " + movement.operator : ""}</p>
+              {movement.note && <p className="text-sm text-stone-600">{movement.note}</p>}
+            </div>
+            <p className="text-sm tabular-nums"><strong>{movement.difference > 0 ? "+" : ""}{movement.difference}</strong> · Saldo {movement.balance}</p>
+          </li>)}</ul>}
+      </section>
+    </AdminPage>
+  );
+}

@@ -50,14 +50,16 @@ export default async function ProductEditor({ params, searchParams }: {
         </>}
         <h2 className="text-lg font-bold sm:col-span-2">Informações do item</h2>
         <FormInput label="Nome" name="name" defaultValue={product?.name} required />
-        <FormInput label="Código" name="code" defaultValue={product?.code} required />
+        <FormInput label="Código interno" name="code" defaultValue={product?.code} required />
+        <FormInput label="Código de barras" name="barcode" inputMode="numeric" maxLength={30} defaultValue={product?.barcode ?? ""} />
+        <FormInput label="Unidade de venda" name="inventoryUnit" maxLength={12} defaultValue={product?.inventoryUnit ?? "UN"} placeholder="UN, CX, L" />
         <FormSelect label="Categoria" name="category" defaultValue={product?.category ?? uncategorized}
           options={categories.map(category => ({ value: category, label: category }))} />
         <CurrencyInput label="Preço normal" name="price" cents={product?.price} required />
         <CatalogKitFields existingKind={product ? (product.isKit ? "kit" : "product") : null} products={products}
           initial={product?.components ?? []} stock={product?.stock ?? 0} />
-        <FormTextarea label="Descrição curta" name="summary" rows={2} defaultValue={product?.summary} required className="sm:col-span-2" />
-        <FormTextarea label="Descrição completa" name="description" defaultValue={product?.description} required className="sm:col-span-2" />
+        <FormTextarea label="Descrição curta" name="summary" rows={2} defaultValue={product?.summary} className="sm:col-span-2" />
+        <FormTextarea label="Descrição completa" name="description" defaultValue={product?.description} className="sm:col-span-2" />
         <fieldset className="grid items-start gap-4 rounded-lg border border-neutral-200 p-4 sm:col-span-2">
           <legend className="px-1 text-base font-bold">Fotos do produto</legend>
           <p className="text-sm text-neutral-700">Até {maxCatalogPhotos} fotos por item, incluindo a capa. Limite de {maxCatalogUploadMb} MB por envio.</p>

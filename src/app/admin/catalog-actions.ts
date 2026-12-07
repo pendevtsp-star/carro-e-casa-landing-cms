@@ -34,11 +34,11 @@ const quickEditSchema = z.discriminatedUnion("field", [
 const codeSchema = z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/, "Use letras, números, traço ou sublinhado no código.");
 const imageSchema = z.string().regex(/^\/(?:brand|generated|media)\/[a-z0-9_/-]+\.(?:png|jpe?g|webp|avif)$/i, "Selecione uma imagem da biblioteca ou envie uma foto.").or(z.literal(""));
 
-async function save(path: string, change: () => Promise<unknown>, permissions: "manageCatalog" | "manageOrders" = "manageCatalog") {
-  await requireCapability(permissions);
+async function save(path: string, change: (operator: string) => Promise<unknown>, permissions: "manageCatalog" | "manageOrders" = "manageCatalog") {
+  const operator = await requireCapability(permissions);
   const separator = path.includes("?") ? "&" : "?";
   try {
-    await change();
+    await change(operator.name);
   } catch (error) {
     if (error instanceof z.ZodError || error instanceof CatalogError) {
       const message = error instanceof z.ZodError ? error.issues[0].message : error.message;
@@ -50,6 +50,7 @@ async function save(path: string, change: () => Promise<unknown>, permissions: "
   revalidatePath("/loja", "layout");
   revalidatePath(catalog, "layout");
   revalidatePath(orders);
+  revalidatePath("/admin/operacao/estoque");
   revalidatePath("/");
   redirect(path + separator + "saved=1");
 }
@@ -63,8 +64,13 @@ export async function saveCatalogProduct(form: FormData) {
     if (!await prisma.catalogCategory.findUnique({ where: { name: category } })) {
       throw new CatalogError("Selecione uma categoria disponível ou use Sem categoria.");
     }
-    const summary = textField(150).parse(formString(form, "summary"));
-    const description = textField(4000).parse(formString(form, "description"));
+    const summary = z.string().trim().max(150).parse(formString(form, "summary"));
+    const description = z.string().trim().max(4000).parse(formString(form, "description"));
+    const barcode = formString(form, "barcode") ? z.string().regex(/^\d{4,30}$/, "Use somente números no código de barras.").parse(formString(form, "barcode")) : null;
+    const inventoryUnit = z.string().trim().max(12).parse(formString(form, "inventoryUnit")).toUpperCase() || "UN";
+    if (barcode && await prisma.catalogProduct.findFirst({ where: { barcode, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })) {
+      throw new CatalogError("Este código de barras já está em uso.");
+    }
     const price = parseCents(formString(form, "price"), "o preço");
     if (!price) throw new CatalogError("O preço precisa ser maior que zero.");
     const promotion = parsePromotion(form, price);
@@ -116,7 +122,7 @@ export async function saveCatalogProduct(form: FormData) {
     }
     const [imageUrl = "", ...galleryImageUrls] = [imageUpload ?? cover, ...gallery].filter(Boolean);
     const data = {
-      code, name, category, summary, description, imageUrl, galleryImageUrls, price, stock, isKit,
+      code, name, category, summary, description, imageUrl, galleryImageUrls, price, stock, isKit, barcode, inventoryUnit,
       ...promotion,
       active: formBool(form, "active"), featured: formBool(form, "featured"),
       pixDiscount: formBool(form, "pixDiscount"), cardDiscount: formBool(form, "cardDiscount"), stackDiscount: formBool(form, "stackDiscount"),
@@ -387,14 +393,14 @@ export async function deleteCatalogZone(form: FormData) {
 }
 
 export async function confirmOrderAction(form: FormData) {
-  await save(orders, async () => {
+  await save(orders, async operator => {
     const rawFee = formString(form, "fee");
-    return confirmCatalogOrder(idSchema.parse(formString(form, "id")), rawFee ? parseCents(rawFee, "o frete combinado") : null, formString(form, "leadTime"));
+    return confirmCatalogOrder(idSchema.parse(formString(form, "id")), rawFee ? parseCents(rawFee, "o frete combinado") : null, formString(form, "leadTime"), operator);
   }, "manageOrders");
 }
 
 export async function cancelOrderAction(form: FormData) {
-  await save(orders, async () => cancelCatalogOrder(idSchema.parse(formString(form, "id")), formBool(form, "restock")), "manageOrders");
+  await save(orders, async operator => cancelCatalogOrder(idSchema.parse(formString(form, "id")), formBool(form, "restock"), operator), "manageOrders");
 }
 
 export async function registerOrderAction(form: FormData) {

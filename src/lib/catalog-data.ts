@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { promotionStatus, storeMonthStart } from "@/lib/catalog-promotions";
 import type { Product } from "@/lib/catalog";
+import { onlineAvailable } from "@/lib/store-stock";
 
 export const catalogSettings = cache(async () => (
   await prisma.catalogSetting.findUnique({ where: { id: "main" } })
@@ -24,7 +25,7 @@ export const catalogEnabled = cache(async () => {
 });
 
 export const productInclude = {
-  components: { include: { product: { select: { active: true, archivedAt: true, stock: true, name: true } } } },
+  components: { include: { product: { select: { active: true, archivedAt: true, stock: true, physicalStock: true, name: true } } } },
   categoryRecord: { select: { pixRate: true, cardRate: true, paymentPromotionStack: true } },
 } satisfies Prisma.CatalogProductInclude;
 
@@ -38,8 +39,8 @@ export function catalogSummary(summary: string) {
 export function publicProduct(product: LoadedProduct, now: Date): Product {
   const inPromotion = promotionStatus(product, now) === "active";
   const stock = product.isKit
-    ? product.components.reduce((available, part) => Math.min(available, part.product.active && !part.product.archivedAt ? Math.floor(part.product.stock / part.quantity) : 0), product.components.length ? Infinity : 0)
-    : product.stock;
+    ? product.components.reduce((available, part) => Math.min(available, part.product.active && !part.product.archivedAt ? Math.floor(onlineAvailable(part.product) / part.quantity) : 0), product.components.length ? Infinity : 0)
+    : onlineAvailable(product);
   return {
     id: product.id, slug: product.slug, code: product.code, name: product.name,
     category: product.category, summary: catalogSummary(product.summary), imageUrl: product.imageUrl,

@@ -11,6 +11,7 @@ type ButtonProps = {
   target?: string;
   type?: "button" | "submit" | "reset";
   disabled?: boolean;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
 };
 
 const variants = {
@@ -30,6 +31,7 @@ export function Button({
   target,
   type = "button",
   disabled,
+  onClick,
 }: ButtonProps) {
   const classes = cn(
     "group/btn inline-flex h-12 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-60 [&>svg]:transition-transform [&>svg]:duration-200 group-hover/btn:[&>svg]:scale-110",
@@ -54,7 +56,7 @@ export function Button({
   }
 
   return (
-    <button type={type} data-ui-button={variant} className={classes} disabled={disabled}>
+    <button type={type} data-ui-button={variant} className={classes} disabled={disabled} onClick={onClick}>
       {children}
     </button>
   );

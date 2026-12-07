@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   ArrowUpRight, Box, ChartNoAxesCombined, CircleDollarSign, Clock3, GalleryHorizontal,
-  Globe2, ListChecks, PackagePlus, Plus, ShoppingBag, Star, Tags, TicketPercent,
+  Globe2, ListChecks, PackagePlus, Plus, ScanBarcode, ShoppingBag, Star, Tags, TicketPercent, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { AdminPage } from "@/components/admin/admin-page";
@@ -19,6 +19,9 @@ import { prisma } from "@/lib/prisma";
 
 const number = new Intl.NumberFormat("pt-BR");
 const links = [
+  ["Abrir balcão", "/admin/operacao/balcao", ScanBarcode],
+  ["Caixa", "/admin/operacao/caixa", Wallet],
+  ["Estoque físico", "/admin/operacao/estoque", Box],
   ["Produtos e estoque", "/admin/catalogo", Box],
   ["Cupons", "/admin/catalogo/cupons", TicketPercent],
   ["Página inicial do site", "/admin/home", Globe2],

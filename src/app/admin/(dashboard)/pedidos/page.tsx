@@ -73,7 +73,7 @@ export default async function OrdersPage({ searchParams }: {
     getSiteSetting(),
   ]);
   return (
-    <AdminPage title="Pedidos" description="Localize os pedidos pelo código recebido no WhatsApp." saved={query.saved === "1"}>
+    <AdminPage title="Pedidos online" description="Confirme os pedidos do WhatsApp e acompanhe o pagamento e a entrega." saved={query.saved === "1"}>
       {query.erro && <Alert tone="warning">{query.erro}</Alert>}
       <section className={adminPanel} aria-label="Etapas dos pedidos">
         <h2 className="text-lg font-bold">Etapas dos pedidos</h2>

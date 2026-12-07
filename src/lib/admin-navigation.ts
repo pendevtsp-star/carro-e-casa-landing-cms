@@ -1,6 +1,6 @@
 import {
   BarChart3, CircleHelp, FileText, GalleryHorizontal, House, Image as ImageIcon, LayoutDashboard,
-  ListTree, Package, Percent, Search, Settings, ShoppingBag, SlidersHorizontal, Star, Tags, TicketPercent, Truck, Users,
+  ListTree, Package, Percent, ScanBarcode, Search, Settings, ShoppingBag, SlidersHorizontal, Star, Tags, TicketPercent, Truck, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { canAccessAdminPath } from "@/lib/admin-permissions";
@@ -10,8 +10,13 @@ type NavItem = { label: string; href: string; icon: LucideIcon };
 export const adminOverview: NavItem = { label: "Visão geral", href: "/admin", icon: LayoutDashboard };
 
 const groups: { label: string; icon: LucideIcon; items: NavItem[] }[] = [
+  { label: "Operação da loja", icon: ScanBarcode, items: [
+    { label: "Balcão", href: "/admin/operacao/balcao", icon: ScanBarcode },
+    { label: "Caixa", href: "/admin/operacao/caixa", icon: Wallet },
+    { label: "Estoque físico", href: "/admin/operacao/estoque", icon: Package },
+  ] },
   { label: "Loja online", icon: ShoppingBag, items: [
-    { label: "Pedidos", href: "/admin/pedidos", icon: ShoppingBag },
+    { label: "Pedidos online", href: "/admin/pedidos", icon: ShoppingBag },
     { label: "Produtos e estoque", href: "/admin/catalogo", icon: Package },
     { label: "Categorias da loja", href: "/admin/catalogo/categorias", icon: ListTree },
     { label: "Promoções", href: "/admin/catalogo/promocoes", icon: Percent },

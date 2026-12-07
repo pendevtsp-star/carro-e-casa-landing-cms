@@ -5,6 +5,7 @@ import { prepareOrderBuyer } from "@/lib/catalog-customers";
 import { buyerSchema } from "@/lib/catalog-buyers";
 import { couponMinimumMessage, couponSavings, couponValidity, isCouponCode, maxCouponCodeLength, normalizeCouponCode, type Coupon } from "@/lib/catalog-coupons";
 import { prisma } from "@/lib/prisma";
+import { onlineAvailable } from "@/lib/store-stock";
 import { catalogSettings, productInclude, publicProduct } from "@/lib/catalog-data";
 import {
   availableCreditInstallments, brazilStates, catalogPayments, deliveryKey, estimatedLeadTime, maxCardInstallments, maxCartLines, maxOrderCents, maxQuantity, merchandiseTotal, money, nextOrderProgress, paymentOptions,
@@ -125,7 +126,7 @@ async function priceCheckout(input: CheckoutInput, phone?: unknown) {
     };
   });
   const needs = stockRequirements(lines);
-  const stock = new Map(products.flatMap(product => [[product.id, product.stock] as const, ...product.components.map(part => [part.productId, part.product.stock] as const)]));
+  const stock = new Map(products.flatMap(product => [[product.id, onlineAvailable(product)] as const, ...product.components.map(part => [part.productId, onlineAvailable(part.product)] as const)]));
   for (const part of needs) {
     if ((stock.get(part.id) ?? 0) < part.quantity) {
       throw new CatalogError("A quantidade de " + part.name + " no carrinho e nos kits supera o estoque.");
@@ -213,7 +214,7 @@ export async function submitCatalogOrder(raw: unknown, context?: { buyer: unknow
   return { quote, code: order.code, device };
 }
 
-export async function confirmCatalogOrder(id: string, agreedFee: number | null, agreedLeadTime?: string) {
+export async function confirmCatalogOrder(id: string, agreedFee: number | null, agreedLeadTime?: string, operator?: string) {
   return prisma.$transaction(async tx => {
     const order = await tx.catalogOrder.findUnique({ where: { id }, include: { lines: true } });
     if (!order || order.status === "CANCELED") throw new CatalogError("Pedido indisponível para confirmação.");
@@ -240,16 +241,26 @@ export async function confirmCatalogOrder(id: string, agreedFee: number | null, 
       quantity: line.quantity, components: componentsSchema.parse(line.components),
     })));
     for (const component of needs) {
-      const stock = await tx.catalogProduct.updateMany({
-        where: { id: component.id, stock: { gte: component.quantity }, active: true, isKit: false },
-        data: { stock: { decrement: component.quantity } },
+      const [stock] = await tx.catalogProduct.updateManyAndReturn({
+        where: {
+          id: component.id, stock: { gte: component.quantity }, active: true, archivedAt: null, isKit: false,
+          OR: [{ physicalStock: null }, { physicalStock: { gte: component.quantity } }],
+        },
+        data: { stock: { decrement: component.quantity }, physicalStock: { decrement: component.quantity } },
+        select: { physicalStock: true },
       });
-      if (!stock.count) throw new CatalogError("Saldo insuficiente para " + component.name + ".");
+      if (!stock) throw new CatalogError("Saldo insuficiente para " + component.name + ".");
+      if (stock.physicalStock !== null) {
+        await tx.storeStockMovement.create({ data: {
+          kind: "ONLINE_SALE", productId: component.id, difference: -component.quantity,
+          balance: stock.physicalStock, reference: order.code, onlineOrderId: id, operator,
+        } });
+      }
     }
   });
 }
 
-export async function cancelCatalogOrder(id: string, restock: boolean) {
+export async function cancelCatalogOrder(id: string, restock: boolean, operator?: string) {
   return prisma.$transaction(async tx => {
     const order = await tx.catalogOrder.findUnique({ where: { id }, include: { lines: true } });
     if (!order || order.status === "CANCELED") return;
@@ -261,8 +272,25 @@ export async function cancelCatalogOrder(id: string, restock: boolean) {
       const needs = stockRequirements(order.lines.map(line => ({
         quantity: line.quantity, components: componentsSchema.parse(line.components),
       })));
+      const physicalMovements = await tx.storeStockMovement.findMany({
+        where: { onlineOrderId: id, kind: "ONLINE_SALE" }, select: { productId: true, difference: true },
+      });
+      const physicalReturns = new Map(physicalMovements.map(movement => [movement.productId, -movement.difference]));
       for (const component of needs) {
-        await tx.catalogProduct.update({ where: { id: component.id }, data: { stock: { increment: component.quantity } } });
+        const physicalQuantity = physicalReturns.get(component.id);
+        const stock = await tx.catalogProduct.update({
+          where: { id: component.id }, select: { physicalStock: true },
+          data: {
+            stock: { increment: component.quantity },
+            ...(physicalQuantity ? { physicalStock: { increment: physicalQuantity } } : {}),
+          },
+        });
+        if (physicalQuantity && stock.physicalStock !== null) {
+          await tx.storeStockMovement.create({ data: {
+            kind: "ONLINE_RETURN", productId: component.id, difference: physicalQuantity,
+            balance: stock.physicalStock, reference: order.code, onlineOrderId: id, operator,
+          } });
+        }
       }
     }
   });

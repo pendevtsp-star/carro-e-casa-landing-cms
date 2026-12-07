@@ -1,3 +1,4 @@
+import type { InputHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const field = "w-full min-w-0 rounded-lg border border-brand-dark/15 bg-white px-3 text-sm text-brand-dark focus:border-brand-dark/60 focus:outline-none focus:ring-2 focus:ring-brand/60";
@@ -23,7 +24,8 @@ export function FormInput({
   type = "text",
   list,
   maxLength,
-}: BaseProps & { type?: string; list?: string; maxLength?: number }) {
+  ...constraints
+}: BaseProps & Pick<InputHTMLAttributes<HTMLInputElement>, "type" | "list" | "maxLength" | "minLength" | "inputMode" | "min" | "max" | "step">) {
   return (
     <label className={cn("grid min-w-0 content-start gap-2 self-start", className)}>
       <span className="text-sm font-semibold text-brand-dark">{label}</span>
@@ -32,6 +34,7 @@ export function FormInput({
         type={type}
         list={list}
         maxLength={maxLength}
+        {...constraints}
         defaultValue={defaultValue ?? ""}
         placeholder={placeholder}
         required={required}
