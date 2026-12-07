@@ -285,6 +285,7 @@ model CatalogProduct {
   galleryImageUrls String[] @default([])
   inventoryQuantity Int?
   photoReference String?
+  pricing        StoreProductPricing?
   barcode        String?               @unique
   inventoryUnit  String                @default("UN")
   physicalStock  Int?
@@ -455,6 +456,9 @@ model StoreSale {
   subtotal        Int
   discount        Int
   total           Int
+  deliveryFee     Int               @default(0)
+  quoteId         String?           @unique
+  quote           StoreQuote?       @relation(fields: [quoteId], references: [id], onDelete: Restrict)
   cashReceived    Int?
   installments    Int?
   createdAt       DateTime          @default(now())
@@ -469,6 +473,70 @@ model StoreSale {
   @@index([cashSessionId, createdAt])
   @@index([returnSessionId])
   @@index([createdAt])
+}
+
+
+model StoreReceiptSetting {
+  id          String  @id @default("main")
+  name        String
+  taxNumber   String
+  address     String
+  phone       String
+  footer      String
+  paperWidth  Int     @default(80)
+  showCode    Boolean @default(true)
+  showSeller  Boolean @default(true)
+}
+
+model StoreProductPricing {
+  productId    String         @id
+  product      CatalogProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  purchaseCost Int
+  purchaseFees Int
+  overhead     Int
+  taxes        Int
+  sellingFees  Int
+  profitMargin Int
+  updatedAt    DateTime       @updatedAt
+  updatedBy    String
+}
+
+model StoreQuote {
+  id          String           @id @default(cuid())
+  number      Int              @unique @default(autoincrement())
+  requestId   String           @unique
+  customer    String?
+  phone       String?
+  validUntil  DateTime?        @db.Date
+  paymentNote String?
+  notes       String?
+  subtotal    Int
+  discount    Int
+  deliveryFee Int
+  total       Int
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  createdBy   String
+  canceledAt  DateTime?
+  sale        StoreSale?
+  lines       StoreQuoteLine[]
+
+  @@index([createdAt])
+  @@index([customer])
+}
+
+model StoreQuoteLine {
+  id         String     @id @default(cuid())
+  quoteId    String
+  quote      StoreQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  productId  String
+  code       String
+  name       String
+  quantity   Int
+  unitPrice  Int
+  components Json
+
+  @@index([quoteId])
 }
 
 model StoreSaleLine {

@@ -1,5 +1,6 @@
 import { deleteAdminUser, saveAdminUser } from "@/app/admin/actions";
 import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
+import { Alert } from "@/components/admin/alert";
 import { adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { PasswordResetLink } from "@/components/admin/password-reset-link";
@@ -9,7 +10,7 @@ import { adminRoles, normalizeAdminRole, roleDescriptions, roleLabels } from "@/
 import { prisma } from "@/lib/prisma";
 
 type PageProps = {
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; erro?: string }>;
 };
 
 async function getUsers() {
@@ -21,8 +22,8 @@ async function getUsers() {
 
 type User = Awaited<ReturnType<typeof getUsers>>[number];
 
-function UserForm({ user }: { user?: User }) {
-  const roleOptions = adminRoles.map((role) => ({
+function UserForm({ user, isOwner }: { user?: User; isOwner: boolean }) {
+  const roleOptions = adminRoles.filter(role => isOwner || role !== "owner").map((role) => ({
     value: role,
     label: roleLabels[role],
   }));
@@ -43,11 +44,11 @@ function UserForm({ user }: { user?: User }) {
         <FormSelect
           label="Perfil de acesso"
           name="role"
-          defaultValue={user?.role ?? "editor"}
+          defaultValue={user?.role ?? "seller"}
           options={roleOptions}
           required
         />
-        <FormInput label={user ? "Nova senha" : "Senha"} name="password" type="password" help={user ? "Preencha apenas para trocar." : "Obrigatória para novo usuário."} />
+        <FormInput label={user ? "Nova senha" : "Senha"} name="password" type="password" minLength={12} maxLength={72} required={!user} help={user ? "Preencha apenas para trocar." : "Use 12 caracteres ou mais."} />
       </div>
       <FormCheckbox label="Usuário ativo" name="isActive" defaultChecked={user?.isActive ?? true} />
       <Button type="submit" className="w-fit">{user ? "Salvar usuário" : "Criar usuário"}</Button>
@@ -56,7 +57,8 @@ function UserForm({ user }: { user?: User }) {
 }
 
 export default async function UsuariosPage({ searchParams }: PageProps) {
-  await requireCapability("manageUsers");
+  const actor = await requireCapability("manageUsers");
+  const isOwner = actor.role === "owner";
   const [params, users] = await Promise.all([searchParams, getUsers()]);
 
   return (
@@ -65,6 +67,7 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
       description="Gerencie contas, permissões e links de redefinição de senha."
       saved={params.saved === "1"}
     >
+      {params.erro && <Alert tone="warning">{params.erro}</Alert>}
       <AdminRecord title="Perfis disponíveis">
         <div className="grid gap-3 md:grid-cols-2">
           {adminRoles.map((role) => (
@@ -76,20 +79,22 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
         </div>
       </AdminRecord>
       <section className={adminPanel}>
-        <h2 className="text-lg font-semibold text-brand-dark">Novo usuário</h2>
-        <UserForm />
+        <h2 className="text-lg font-semibold text-brand-dark">Novo funcionário</h2>
+        <UserForm isOwner={isOwner} />
       </section>
       <div className="grid gap-4">
         {users.map((user) => (
           <AdminRecord key={user.id} title={user.name} meta={roleLabels[normalizeAdminRole(user.role)] + (user.isActive ? " · Ativo" : " · Inativo")}>
-            <UserForm user={user} />
+            {user.role === "owner" && !isOwner ? <p className="text-sm text-stone-600">Conta gerenciada pelos sócios.</p> : <>
+            <UserForm user={user} isOwner={isOwner} />
             {user.isActive && <PasswordResetLink userId={user.id} />}
-            <form action={deleteAdminUser}>
+            {user.id !== actor.id && <form action={deleteAdminUser}>
               <input type="hidden" name="id" value={user.id} />
               <button type="submit" className={adminDangerAction}>
                 Excluir usuário
               </button>
-            </form>
+            </form>}
+            </>}
           </AdminRecord>
         ))}
       </div>

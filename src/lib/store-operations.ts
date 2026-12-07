@@ -3,6 +3,7 @@ import { catalogSettings } from "@/lib/catalog-data";
 import { availableCreditInstallments, maxOrderCents, stockRequirements } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { saleNumber, storePayments, type StorePaymentOption } from "@/lib/store-labels";
+import { lockQuote, productComponents, quoteExpired } from "@/lib/store-quotes";
 import { moveCounterStock, StoreError } from "@/lib/store-stock";
 import { z } from "zod";
 
@@ -93,6 +94,8 @@ export async function closeStoreCash(id: string, countedCash: number, operator: 
 }
 
 type CounterInput = {
+  quoteId?: string;
+  quoteVersion?: string;
   sessionId: string;
   requestId: string;
   payment: StorePaymentOption;
@@ -111,22 +114,42 @@ export async function recordCounterSale(input: CounterInput, operator: string) {
     const saved = await tx.storeSale.findUnique({ where: { requestId: input.requestId } });
     if (saved) return saved;
 
+    if (input.quoteId) await lockQuote(tx, input.quoteId);
+    const quote = input.quoteId ? await tx.storeQuote.findUniqueOrThrow({
+      where: { id: input.quoteId }, include: { lines: true, sale: { select: { id: true } } },
+    }) : null;
+    if (quote && (quote.sale || quote.canceledAt || quoteExpired(quote.validUntil) || quote.updatedAt.toISOString() !== input.quoteVersion)) {
+      throw new StoreError("Confira o orçamento. Ele pode ter sido alterado, cancelado, vencido ou já convertido.");
+    }
+    const quotationLines = new Map(quote?.lines.map(line => [line.productId, line]));
+    const items = quote ? quote.lines.map(line => ({ id: line.productId, quantity: line.quantity, expectedPrice: line.unitPrice })) : input.items;
     const products = await tx.catalogProduct.findMany({
-      where: { id: { in: input.items.map(item => item.id) }, archivedAt: null }, select: counterProductSelect,
+      where: { id: { in: items.map(item => item.id) }, archivedAt: null }, select: counterProductSelect,
     });
-    const lines = input.items.map(item => {
+    const lines = items.map(item => {
       const product = products.find(product => product.id === item.id);
       if (!product) throw new StoreError("Um item foi retirado. Confira os produtos da venda.");
-      if (item.expectedPrice !== product.price) throw new StoreError("O preço mudou para " + product.name + ". Adicione o item novamente.");
+      if (!quote && item.expectedPrice !== product.price) throw new StoreError("O preço mudou para " + product.name + ". Adicione o item novamente.");
       if ((counterAvailable(product) ?? 0) < item.quantity) throw new StoreError("Saldo físico insuficiente para " + product.name + ".");
-      const components = product.isKit
-        ? product.components.map(part => ({ id: part.product.id, name: part.product.name, quantity: part.quantity }))
-        : [{ id: product.id, name: product.name, quantity: 1 }];
-      return { productId: product.id, code: product.code, name: product.name, quantity: item.quantity, unitPrice: product.price, components };
+      const components = productComponents(product);
+      const snapshot = quotationLines.get(product.id);
+      if (snapshot && product.isKit) {
+        const previous = savedComponents.parse(snapshot.components);
+        if (previous.length !== components.length || previous.some((part, index) =>
+          part.id !== components[index].id || part.quantity !== components[index].quantity)) {
+          throw new StoreError("A composição de " + product.name + " mudou. Revise o orçamento.");
+        }
+      }
+      return {
+        productId: product.id, code: snapshot?.code ?? product.code, name: snapshot?.name ?? product.name,
+        quantity: item.quantity, unitPrice: item.expectedPrice, components,
+      };
     });
     const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
-    const total = subtotal - input.discount;
-    if (total <= 0 || subtotal > maxOrderCents) throw new StoreError("Confira o desconto e o total da venda.");
+    const discount = quote?.discount ?? input.discount;
+    const deliveryFee = quote?.deliveryFee ?? 0;
+    const total = subtotal - discount + deliveryFee;
+    if (total <= 0 || discount > subtotal || subtotal > maxOrderCents || total > maxOrderCents) throw new StoreError("Confira o desconto e o total da venda.");
     if (input.payment === "CASH" && (input.cashReceived ?? 0) < total) {
       throw new StoreError("O valor recebido em dinheiro está abaixo do total da venda.");
     }
@@ -136,7 +159,7 @@ export async function recordCounterSale(input: CounterInput, operator: string) {
     const sale = await tx.storeSale.create({
       data: {
         cashSessionId: input.sessionId, requestId: input.requestId, soldBy: operator, payment: input.payment,
-        subtotal, discount: input.discount, total, cashReceived: input.payment === "CASH" ? input.cashReceived : null,
+        subtotal, discount, deliveryFee, total, quoteId: quote?.id, cashReceived: input.payment === "CASH" ? input.cashReceived : null,
         installments: input.installments, lines: { create: lines },
       },
     });

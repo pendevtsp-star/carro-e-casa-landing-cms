@@ -11,7 +11,7 @@ import { saleNumber, storeDateTime, storePaymentLabels } from "@/lib/store-label
 import { cashSessionTotals } from "@/lib/store-operations";
 
 export default async function CashPage({ searchParams }: { searchParams: Promise<{ venda?: string; saved?: string }> }) {
-  await requireCapability("manageStore");
+  await requireCapability("manageCash");
   const query = await searchParams;
   const code = typeof query.venda === "string" ? query.venda.trim() : "";
   const number = Number(code.replace(/^B-/i, ""));
@@ -81,8 +81,10 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
           <p className="text-sm text-stone-700">
             Registrada por {sale.soldBy} · {storeDateTime.format(sale.createdAt)}
             {sale.discount > 0 ? " · Desconto " + money(sale.discount) : ""}
+            {sale.deliveryFee > 0 ? " · Frete " + money(sale.deliveryFee) : ""}
             {sale.installments ? " · " + installmentLabel(sale.total, sale.installments) : ""}
           </p>
+          <Button href={"/admin/imprimir/venda/" + sale.id} variant="secondary" className="w-fit">Imprimir comprovante</Button>
           {sale.returnedAt ? <p className="text-sm text-stone-700">Devolvida por {sale.returnedBy} · {storeDateTime.format(sale.returnedAt)} · {sale.returnReason}</p>
             : current && <ReturnStoreSale sessionId={current.id} saleId={sale.id} number={saleNumber(sale.number)} cash={sale.payment === "CASH"} />}
         </AdminRecord>)}

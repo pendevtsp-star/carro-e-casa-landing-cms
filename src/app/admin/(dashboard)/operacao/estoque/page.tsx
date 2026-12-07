@@ -7,6 +7,7 @@ import { FormInput, FormSelect } from "@/components/admin/form-input";
 import { PhysicalCountForm, StoreStockImport } from "@/components/admin/store-inventory-forms";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
+import { can } from "@/lib/admin-permissions";
 import { stockMovementLabels, storeDateTime } from "@/lib/store-labels";
 import { onlineAvailable } from "@/lib/store-stock";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +18,8 @@ const pageSize = 20;
 export default async function StockPage({ searchParams }: {
   searchParams: Promise<{ busca?: string; saldo?: string; pagina?: string }>;
 }) {
-  await requireCapability("manageStore");
+  const user = await requireCapability("manageStock");
+  const canEditProducts = can(user.role, "manageCatalog");
   const { busca, saldo, pagina } = await searchParams;
   const term = typeof busca === "string" ? busca.trim().slice(0, 120) : "";
   const stockFilter = saldo === "sem-contagem" || saldo === "zerado" ? saldo : "";
@@ -48,7 +50,7 @@ export default async function StockPage({ searchParams }: {
   return (
     <AdminPage title="Estoque físico" description="Confira as unidades da loja. As vendas de balcão e os pedidos online confirmados usam este saldo."
       actions={<>
-        <Button href="/admin/catalogo/novo" variant="secondary"><PackagePlus className="size-4" aria-hidden /> Cadastrar produto</Button>
+        {canEditProducts && <Button href="/admin/catalogo/novo" variant="secondary"><PackagePlus className="size-4" aria-hidden /> Cadastrar produto</Button>}
         <a href={stockPath + "/exportar"} download className={adminAction}><ArrowDownToLine className="size-4" aria-hidden /> Baixar planilha</a>
       </>}>
       <StoreStockImport />
@@ -69,8 +71,10 @@ export default async function StockPage({ searchParams }: {
                 <th scope="col" className="p-3">Disponível online</th><th scope="col" className="p-3">Conferência</th></tr></thead>
               <tbody>{products.map(product => <tr key={product.id} className="border-b border-line align-top">
                 <th scope="row" className="p-3 font-normal">
-                  <Link href={"/admin/catalogo/" + product.id} className={adminNameLink}>{product.name}</Link>
+                  {canEditProducts ? <Link href={"/admin/catalogo/" + product.id} className={adminNameLink}>{product.name}</Link>
+                    : <strong>{product.name}</strong>}
                   <span className="mt-0.5 block text-xs text-stone-600">{product.code}{product.barcode ? " · " + product.barcode : ""} · {product.inventoryUnit}</span>
+                  <Link href={"/admin/imprimir/etiqueta/" + product.id} className={adminAction + " mt-1 min-h-7 px-2 py-0.5 text-xs"}>Imprimir etiqueta</Link>
                 </th>
                 <td className="p-3 font-semibold tabular-nums">{product.physicalStock === null
                   ? <span className="rounded-md bg-amber-100 px-2 py-1 text-xs text-amber-900">Sem contagem</span> : product.physicalStock}</td>

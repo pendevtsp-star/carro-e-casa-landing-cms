@@ -20,14 +20,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function AdminLoginPage() {
+export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ destino?: string }> }) {
+  const destination = (await searchParams).destino === "balcao";
   if (await getActiveAdminUser()) {
-    redirect("/admin");
+    redirect(destination ? "/admin/abrir-balcao" : "/admin");
   }
 
   return (
     <AdminAuthCard title="Painel Carro & Casa" description="Acesso administrativo">
-      <LoginForm />
+      <LoginForm counter={destination} />
       <Link href="/admin/redefinir-senha" className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">
         Esqueci minha senha
       </Link>

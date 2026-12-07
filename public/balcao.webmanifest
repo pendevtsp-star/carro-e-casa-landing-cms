@@ -1,0 +1,23 @@
+{
+  "id": "/admin/abrir-balcao",
+  "name": "Balcão Carro & Casa",
+  "short_name": "Carro & Casa",
+  "description": "Balcão, orçamentos e operação da loja.",
+  "start_url": "/admin/abrir-balcao",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#fffdf4",
+  "theme_color": "#f6c400",
+  "icons": [
+    {
+      "src": "/brand/balcao-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/balcao-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

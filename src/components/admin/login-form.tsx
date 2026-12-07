@@ -6,7 +6,7 @@ import { Eye, EyeOff, LogIn } from "lucide-react";
 import { loginAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
 
-export function LoginForm() {
+export function LoginForm({ counter = false }: { counter?: boolean }) {
   const [state, action, pending] = useActionState(loginAction, {
     ok: false,
     message: "",
@@ -15,6 +15,7 @@ export function LoginForm() {
 
   return (
     <form action={action} className="grid gap-4">
+      {counter && <input type="hidden" name="destination" value="balcao" />}
       <label className="grid gap-2">
         <span className="text-sm font-semibold text-brand-dark">E-mail</span>
         <input

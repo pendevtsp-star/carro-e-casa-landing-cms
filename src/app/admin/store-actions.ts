@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCapability } from "@/lib/admin-auth";
-import { maxCartLines, maxCardInstallments, maxQuantity } from "@/lib/catalog";
+import { maxCartLines, maxCardInstallments, maxQuantity, phoneDigits } from "@/lib/catalog";
 import { parseCents } from "@/lib/catalog-admin-input";
 import { CatalogError } from "@/lib/catalog-orders";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +12,8 @@ import { maxInventoryFileBytes, maxInventoryRows, readInventoryFile } from "@/li
 import { storePayments } from "@/lib/store-labels";
 import { closeStoreCash, findCounterProducts, openStoreCash, recordCounterSale, returnCounterSale } from "@/lib/store-operations";
 import { maxPhysicalStock, savePhysicalCounts, StoreError } from "@/lib/store-stock";
+import { calculatePricing, parsePricingPercentage } from "@/lib/store-pricing";
+import { cancelStoreQuote, quoteExpired, saveStoreQuote } from "@/lib/store-quotes";
 import { formString } from "@/lib/utils";
 
 const cashPage = "/admin/operacao/caixa";
@@ -53,13 +55,13 @@ function refreshStore() {
 }
 
 export async function searchCounterAction(value: unknown) {
-  await requireCapability("manageStore");
+  await requireCapability("operateCounter");
   const parsed = z.string().trim().min(1).max(120).safeParse(value);
   return parsed.success ? findCounterProducts(parsed.data) : { exact: false, products: [] };
 }
 
 export async function openCashAction(_state: Result, form: FormData): Promise<Result> {
-  const operator = await requireCapability("manageStore");
+  const operator = await requireCapability("manageCash");
   try {
     await openStoreCash(parseCents(formString(form, "openingCash"), "o valor inicial"), operator.name);
   } catch (error) {
@@ -70,7 +72,7 @@ export async function openCashAction(_state: Result, form: FormData): Promise<Re
 }
 
 export async function closeCashAction(_state: Result, form: FormData): Promise<Result> {
-  const operator = await requireCapability("manageStore");
+  const operator = await requireCapability("manageCash");
   try {
     await closeStoreCash(id.parse(formString(form, "sessionId")),
       parseCents(formString(form, "countedCash"), "o dinheiro contado"), operator.name);
@@ -82,14 +84,17 @@ export async function closeCashAction(_state: Result, form: FormData): Promise<R
 }
 
 export async function counterSaleAction(_state: Result, form: FormData): Promise<Result> {
-  const operator = await requireCapability("manageStore");
+  const operator = await requireCapability("operateCounter");
   let saleId: string;
   try {
-    const items = cart.parse(JSON.parse(formString(form, "items") || "[]"));
+    const quoteId = formString(form, "quoteId");
+    const items = quoteId ? [] : cart.parse(JSON.parse(formString(form, "items") || "[]"));
     const payment = z.enum(storePayments, "Escolha uma forma de pagamento.").parse(formString(form, "payment"));
     const rawInstallments = formString(form, "installments");
     const sale = await recordCounterSale({
-      items, payment, sessionId: id.parse(formString(form, "sessionId")),
+      items, payment, quoteId: quoteId ? id.parse(quoteId) : undefined,
+      quoteVersion: quoteId ? z.iso.datetime().parse(formString(form, "quoteVersion")) : undefined,
+      sessionId: id.parse(formString(form, "sessionId")),
       requestId: z.uuid().parse(formString(form, "requestId")),
       installments: rawInstallments && rawInstallments !== "1" ? z.coerce.number().int().min(2).max(maxCardInstallments).parse(rawInstallments) : null,
       discount: parseCents(formString(form, "discount") || "0", "o desconto"),
@@ -100,11 +105,12 @@ export async function counterSaleAction(_state: Result, form: FormData): Promise
     return { error: message(error) };
   }
   refreshStore();
+  revalidatePath("/admin/operacao/orcamentos");
   redirect(counterPage + "?venda=" + saleId);
 }
 
 export async function returnSaleAction(_state: Result, form: FormData): Promise<Result> {
-  const operator = await requireCapability("manageStore");
+  const operator = await requireCapability("manageCash");
   try {
     await returnCounterSale(id.parse(formString(form, "saleId")), id.parse(formString(form, "sessionId")),
       reason.parse(formString(form, "reason")), operator.name);
@@ -116,7 +122,7 @@ export async function returnSaleAction(_state: Result, form: FormData): Promise<
 }
 
 export async function countStockAction(_state: Result, form: FormData): Promise<Result> {
-  const operator = await requireCapability("manageStore");
+  const operator = await requireCapability("manageStock");
   try {
     const expected = formString(form, "expected");
     const rawQuantity = formString(form, "quantity");
@@ -133,7 +139,7 @@ export async function countStockAction(_state: Result, form: FormData): Promise<
 }
 
 export async function previewStockFileAction(raw: unknown): Promise<{ rows: PreviewRow[]; error?: string }> {
-  await requireCapability("manageStore");
+  await requireCapability("manageStock");
   try {
     if (typeof raw !== "string" || Buffer.byteLength(raw, "utf8") > maxInventoryFileBytes) {
       throw new StoreError("Escolha um arquivo CSV de até 512 KB.");
@@ -168,7 +174,7 @@ export async function previewStockFileAction(raw: unknown): Promise<{ rows: Prev
 }
 
 export async function applyStockFileAction(raw: unknown) {
-  const operator = await requireCapability("manageStore");
+  const operator = await requireCapability("manageStock");
   try {
     const counts = z.array(count).min(1, "Selecione os produtos que deseja atualizar.").max(maxInventoryRows)
       .refine(values => new Set(values.map(value => value.id)).size === values.length, "Há produtos repetidos na conferência.").parse(raw);
@@ -177,5 +183,111 @@ export async function applyStockFileAction(raw: unknown) {
     return { error: message(error) };
   }
   refreshStore();
+  return { saved: true };
+}
+
+const quotePage = "/admin/operacao/orcamentos";
+const pricingPage = "/admin/operacao/markup";
+const printPage = "/admin/operacao/impressao";
+
+export async function saveQuoteAction(_state: Result, form: FormData): Promise<Result> {
+  const operator = await requireCapability("operateCounter");
+  let savedId: string;
+  try {
+    const phone = phoneDigits(formString(form, "phone"));
+    if (phone && !/^\d{10,11}$/.test(phone)) throw new StoreError("Informe o telefone com DDD.");
+    const date = formString(form, "validUntil");
+    const validUntil = date ? new Date(z.iso.date().parse(date) + "T00:00:00.000Z") : null;
+    if (quoteExpired(validUntil)) throw new StoreError("Informe uma validade de hoje em diante.");
+    const quoteId = formString(form, "quoteId");
+    const quote = await saveStoreQuote({
+      id: quoteId ? id.parse(quoteId) : undefined,
+      expectedVersion: quoteId ? z.iso.datetime().parse(formString(form, "quoteVersion")) : undefined,
+      requestId: z.uuid().parse(formString(form, "requestId")),
+      items: cart.parse(JSON.parse(formString(form, "items") || "[]")),
+      customer: z.string().trim().max(120).parse(formString(form, "customer")) || null,
+      phone: phone || null, validUntil,
+      paymentNote: z.string().trim().max(140).parse(formString(form, "paymentNote")) || null,
+      notes: z.string().trim().max(600).parse(formString(form, "notes")) || null,
+      discount: parseCents(formString(form, "discount") || "0", "o desconto"),
+      deliveryFee: parseCents(formString(form, "deliveryFee") || "0", "o frete"),
+    }, operator.name);
+    savedId = quote.id;
+  } catch (error) {
+    return { error: message(error) };
+  }
+  revalidatePath(quotePage);
+  redirect(quotePage + "/" + savedId + "?saved=1");
+}
+
+export async function cancelQuoteAction(_state: Result, form: FormData): Promise<Result> {
+  await requireCapability("operateCounter");
+  try {
+    await cancelStoreQuote(id.parse(formString(form, "quoteId")), z.iso.datetime().parse(formString(form, "quoteVersion")));
+  } catch (error) {
+    return { error: message(error) };
+  }
+  revalidatePath(quotePage);
+  revalidatePath(quotePage + "/" + formString(form, "quoteId"));
+  return { saved: true };
+}
+
+export async function saveReceiptSettingsAction(_state: Result, form: FormData): Promise<Result> {
+  await requireCapability("manageStore");
+  try {
+    const data = {
+      name: z.string().trim().min(1, "Informe o nome que aparece no comprovante.").max(100).parse(formString(form, "name")),
+      taxNumber: z.string().trim().max(30).parse(formString(form, "taxNumber")),
+      address: z.string().trim().max(250).parse(formString(form, "address")),
+      phone: z.string().trim().max(45).parse(formString(form, "phone")),
+      footer: z.string().trim().max(300).parse(formString(form, "footer")),
+      paperWidth: Number(z.enum(["58", "80"]).parse(formString(form, "paperWidth"))),
+      showCode: form.get("showCode") === "on", showSeller: form.get("showSeller") === "on",
+    };
+    await prisma.storeReceiptSetting.upsert({ where: { id: "main" }, create: data, update: data });
+  } catch (error) {
+    return { error: message(error) };
+  }
+  revalidatePath(printPage);
+  return { saved: true };
+}
+
+export async function saveMarkupAction(_state: Result, form: FormData): Promise<Result> {
+  const operator = await requireCapability("manageStore");
+  try {
+    const productId = id.parse(formString(form, "productId"));
+    const expectedPrice = z.coerce.number().int().positive().parse(formString(form, "expectedPrice"));
+    const expectedVersion = formString(form, "pricingVersion");
+    const percentage = (name: string) => parsePricingPercentage(formString(form, name));
+    const values = {
+      purchaseCost: parseCents(formString(form, "purchaseCost"), "o custo de compra"),
+      purchaseFees: parseCents(formString(form, "purchaseFees") || "0", "as despesas de compra"),
+      overhead: percentage("overhead"), taxes: percentage("taxes"), sellingFees: percentage("sellingFees"),
+      profitMargin: percentage("profitMargin"),
+    };
+    const calculation = calculatePricing(values);
+    if (!calculation || values.purchaseCost <= 0) {
+      throw new StoreError("Informe um custo positivo e percentuais válidos. As despesas e a margem precisam somar menos de 100%.");
+    }
+    const apply = formString(form, "publish") === "yes";
+    if (apply && calculation.suggested > 99_999_999) throw new StoreError("O preço sugerido excede o limite do cadastro.");
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "CatalogProduct" WHERE "id" = ${productId} FOR UPDATE`;
+      const product = await tx.catalogProduct.findUnique({ where: { id: productId, archivedAt: null }, include: { pricing: true } });
+      if (!product || product.price !== expectedPrice || (product.pricing?.updatedAt.toISOString() ?? "") !== expectedVersion) {
+        throw new StoreError("O produto mudou. Abra o cálculo atualizado antes de salvar.");
+      }
+      if (apply && product.promotionPrice !== null && product.promotionPrice >= calculation.suggested) {
+        throw new StoreError("Revise a promoção cadastrada antes de aplicar um preço menor ou igual ao promocional.");
+      }
+      const data = { ...values, updatedBy: operator.name };
+      await tx.storeProductPricing.upsert({ where: { productId }, create: { ...data, productId }, update: data });
+      if (apply) await tx.catalogProduct.update({ where: { id: productId }, data: { price: calculation.suggested } });
+    });
+  } catch (error) {
+    return { error: message(error) };
+  }
+  refreshStore();
+  revalidatePath(pricingPage);
   return { saved: true };
 }

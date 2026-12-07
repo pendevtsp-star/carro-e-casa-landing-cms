@@ -1,44 +1,59 @@
 import { randomUUID } from "node:crypto";
-import { Check, Package, ShoppingBag, Wallet } from "lucide-react";
+import { Check, FileText, Package, Printer, ShoppingBag, Wallet } from "lucide-react";
 import { Alert } from "@/components/admin/alert";
 import { adminPanel } from "@/components/admin/admin-controls";
 import { AdminPage } from "@/components/admin/admin-page";
+import { StoreInstall } from "@/components/admin/store-install";
 import { StoreCounter } from "@/components/admin/store-counter";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
+import { can } from "@/lib/admin-permissions";
 import { money } from "@/lib/catalog";
 import { catalogSettings } from "@/lib/catalog-data";
 import { prisma } from "@/lib/prisma";
 import { saleNumber, storePaymentLabels } from "@/lib/store-labels";
+import { quoteNumber, quoteStatus } from "@/lib/store-quotes";
+import { quoteDraft } from "@/lib/store-quote-view";
 
-export default async function CounterPage({ searchParams }: { searchParams: Promise<{ venda?: string }> }) {
-  await requireCapability("manageStore");
-  const { venda } = await searchParams;
-  const [session, settings, sale] = await Promise.all([
+export default async function CounterPage({ searchParams }: { searchParams: Promise<{ venda?: string; orcamento?: string }> }) {
+  const user = await requireCapability("operateCounter");
+  const { venda, orcamento } = await searchParams;
+  const canCash = can(user.role, "manageCash");
+  const [session, settings, sale, quote] = await Promise.all([
     prisma.storeCashSession.findFirst({ where: { closedAt: null }, select: { id: true } }),
     catalogSettings(),
     venda && /^[a-z0-9]{1,64}$/i.test(venda) ? prisma.storeSale.findUnique({ where: { id: venda } }) : null,
+    typeof orcamento === "string" && /^[a-z0-9]{1,64}$/i.test(orcamento)
+      ? prisma.storeQuote.findUnique({ where: { id: orcamento }, include: { lines: true, sale: { select: { id: true } } } }) : null,
   ]);
+  const usableQuote = quote && quoteStatus(quote) === "Em aberto" ? quote : null;
 
   return (
     <AdminPage title="Balcão" description="Busque os produtos, confira a venda e registre o pagamento." actions={<>
-      <Button href="/admin/operacao/caixa" variant="secondary"><Wallet className="size-4" aria-hidden /> Caixa</Button>
-      <Button href="/admin/operacao/estoque" variant="secondary"><Package className="size-4" aria-hidden /> Estoque físico</Button>
-      <Button href="/admin/pedidos" variant="secondary"><ShoppingBag className="size-4" aria-hidden /> Pedidos online</Button>
+      {canCash && <Button href="/admin/operacao/caixa" variant="secondary"><Wallet className="size-4" aria-hidden /> Caixa</Button>}
+      {can(user.role, "manageStock") && <Button href="/admin/operacao/estoque" variant="secondary"><Package className="size-4" aria-hidden /> Estoque físico</Button>}
+      {can(user.role, "manageOrders") && <Button href="/admin/pedidos" variant="secondary"><ShoppingBag className="size-4" aria-hidden /> Pedidos online</Button>}
+      <Button href="/admin/operacao/orcamentos" variant="secondary"><FileText className="size-4" aria-hidden /> Orçamentos</Button>
+      <StoreInstall />
     </>}>
       {sale && <Alert tone="success">
         <span className="flex flex-wrap items-center gap-2">
           <Check className="size-4" aria-hidden /> <strong>Venda {saleNumber(sale.number)} registrada</strong>
           <span>{money(sale.total)} · {storePaymentLabels[sale.payment]}</span>
           {sale.cashReceived !== null && <span>· Troco {money(sale.cashReceived - sale.total)}</span>}
+          <Button href={"/admin/imprimir/venda/" + sale.id} variant="secondary" className="h-9"><Printer className="size-4" aria-hidden /> Imprimir comprovante</Button>
         </span>
       </Alert>}
-      {session ? <StoreCounter key={sale?.id ?? "nova"} sessionId={session.id} requestId={randomUUID()}
+      {orcamento && (usableQuote ? <Alert>Venda do orçamento {quoteNumber(usableQuote.number)}. Confira o pagamento para concluir.</Alert>
+        : <Alert tone="warning">Este orçamento está indisponível para venda.</Alert>)}
+      {session && (!orcamento || usableQuote) ? <StoreCounter key={usableQuote?.updatedAt.toISOString() ?? sale?.id ?? "nova"} sessionId={session.id} requestId={randomUUID()}
+        quote={usableQuote ? quoteDraft(usableQuote) : undefined}
         settings={{ minimumInstallment: settings.minimumInstallment, maxInstallments: settings.maxInstallments, installmentsEnabled: settings.installmentsEnabled }} />
-        : <section className={adminPanel}>
+        : !session && <section className={adminPanel}>
           <h2 className="text-lg font-bold">Caixa fechado</h2>
           <p className="text-sm text-stone-700">Para começar a vender, informe o dinheiro disponível no caixa.</p>
-          <Button href="/admin/operacao/caixa" className="w-fit">Abrir caixa</Button>
+          {canCash ? <Button href="/admin/operacao/caixa" className="w-fit">Abrir caixa</Button>
+            : <p className="text-sm text-stone-700">Peça ao operador de caixa para abrir o turno.</p>}
         </section>}
     </AdminPage>
   );

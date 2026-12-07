@@ -12,10 +12,10 @@ function digest(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export async function issueAdminPasswordReset(userId: string) {
+export async function issueAdminPasswordReset(userId: string, includeOwner = true) {
   const token = randomBytes(32).toString("base64url");
   const updated = await prisma.adminUser.updateMany({
-    where: { id: userId, isActive: true },
+    where: { id: userId, isActive: true, ...(includeOwner ? {} : { role: { not: "owner" } }) },
     data: { passwordResetHash: digest(token), passwordResetUntil: new Date(Date.now() + validityMs) },
   });
   return updated.count ? token : null;

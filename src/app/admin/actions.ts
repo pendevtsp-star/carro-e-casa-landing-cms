@@ -4,6 +4,7 @@ import { hash } from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { Prisma } from "@/generated/prisma/client";
 
 import { signIn, signOut } from "@/auth";
 import { requireCapability } from "@/lib/admin-auth";
@@ -92,7 +93,7 @@ export async function loginAction(
     await signIn("credentials", {
       email: parsed.data.email.toLowerCase(),
       password: parsed.data.password,
-      redirectTo: "/admin",
+      redirectTo: formString(formData, "destination") === "balcao" ? "/admin/abrir-balcao" : "/admin",
     });
   } catch (error) {
     if (error instanceof Error && error.message === "NEXT_REDIRECT") {
@@ -110,9 +111,9 @@ export async function logoutAction() {
 }
 
 export async function createAdminPasswordResetLink(userId: string) {
-  await requireCapability("manageUsers");
+  const actor = await requireCapability("manageUsers");
   const id = z.string().min(1).max(64).parse(userId);
-  return issueAdminPasswordReset(id);
+  return issueAdminPasswordReset(id, actor.role === "owner");
 }
 
 export async function resetAdminPassword(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -762,46 +763,51 @@ export async function uploadMedia(formData: FormData) {
 }
 
 export async function saveAdminUser(formData: FormData) {
-  await requireCapability("manageUsers");
-
+  const actor = await requireCapability("manageUsers");
   const id = formString(formData, "id");
   const password = formString(formData, "password");
-  const data = {
+  const data = z.object({
+    name: shortText.max(120),
+    email: z.string().email().max(254),
+    role: z.enum(adminRoles),
+    institutionalEmail: z.string().email().max(254).nullable(),
+    isActive: z.boolean(),
+  }).safeParse({
     name: formString(formData, "name"),
     email: formString(formData, "email").toLowerCase(),
-    role: formString(formData, "role") || "admin",
+    role: formString(formData, "role"),
     institutionalEmail: emptyToNull(formData.get("institutionalEmail")),
     isActive: formBool(formData, "isActive"),
-  };
-
-  z.object({
-    name: shortText,
-    email: z.string().email(),
-    role: z.enum(adminRoles),
-    institutionalEmail: z.string().email().nullable(),
-  }).parse(data);
-
-  if (id) {
-    await prisma.adminUser.update({
-      where: { id },
-      data: {
-        ...data,
-        ...(password ? { passwordHash: await hash(password, 12), passwordVersion: { increment: 1 } } : {}),
-        ...(password || !data.isActive ? { passwordResetHash: null, passwordResetUntil: null } : {}),
-      },
-    });
-  } else {
-    if (!password) {
-      throw new Error("Informe uma senha para novo usuário.");
-    }
-    await prisma.adminUser.create({
-      data: {
-        ...data,
-        passwordHash: await hash(password, 12),
-      },
-    });
+  });
+  const fail = (text: string): never => redirect("/admin/usuarios?erro=" + encodeURIComponent(text));
+  if (!data.success) fail("Confira o nome, e-mail e perfil de acesso.");
+  const member = data.data!;
+  if ((!id || password) && (password.length < 12 || Buffer.byteLength(password, "utf8") > 72)) {
+    fail("Use uma senha de pelo menos 12 caracteres e até 72 bytes.");
   }
-
+  const current = id ? await prisma.adminUser.findUnique({ where: { id } }) : null;
+  if (id && !current) fail("Funcionário não encontrado.");
+  if ((current?.role === "owner" || member.role === "owner") && actor.role !== "owner") fail("Apenas um sócio pode gerenciar contas de sócio.");
+  if (actor.id === id && (!member.isActive || actor.role !== member.role)) fail("Mantenha seu próprio acesso ativo com o mesmo perfil.");
+  const passwordHash = password ? await hash(password, 12) : undefined;
+  try {
+    if (current) {
+      const revoke = Boolean(passwordHash || member.role !== current.role || !member.isActive || member.email !== current.email);
+      const changed = await prisma.adminUser.updateMany({
+        where: { id, updatedAt: current.updatedAt },
+        data: {
+          ...member, passwordHash,
+          ...(revoke ? { passwordVersion: { increment: 1 }, passwordResetHash: null, passwordResetUntil: null } : {}),
+        },
+      });
+      if (!changed.count) fail("A conta mudou. Confira os dados antes de salvar.");
+    } else {
+      await prisma.adminUser.create({ data: { ...member, passwordHash: passwordHash! } });
+    }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") fail("Já existe uma conta com esse e-mail.");
+    throw error;
+  }
   redirectSaved("/admin/usuarios");
 }
 
@@ -809,9 +815,9 @@ export async function deleteAdminUser(formData: FormData) {
   const session = await requireCapability("manageUsers");
   const id = formString(formData, "id");
   const user = await prisma.adminUser.findUnique({ where: { id } });
-  if (user?.email === session.email) {
-    throw new Error("Você não pode excluir o próprio usuário.");
+  if (session.id === id || (user?.role === "owner" && session.role !== "owner")) {
+    redirect("/admin/usuarios?erro=" + encodeURIComponent("Esta conta não pode ser excluída por você."));
   }
-  await prisma.adminUser.delete({ where: { id } });
+  if (user) await prisma.adminUser.deleteMany({ where: { id, updatedAt: user.updatedAt } });
   redirectSaved("/admin/usuarios");
 }
