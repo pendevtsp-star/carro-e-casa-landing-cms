@@ -8,7 +8,7 @@ import { getStoreReceiptSettings } from "@/lib/store-receipts";
 export default async function ReceiptSettingsPage() {
   await requireCapability("manageStore");
   const settings = await getStoreReceiptSettings();
-  return <AdminPage title="Impressão" description="Configure o comprovante não fiscal de venda e a largura da bobina."
+  return <AdminPage title="Impressão" appearance={{ tone: "sky", icon: Printer }} description="Configure o comprovante não fiscal de venda e a largura da bobina."
     actions={<Button href="/admin/imprimir/teste/modelo" variant="secondary"><Printer className="size-4" aria-hidden /> Ver impressão de teste</Button>}>
     <StoreReceiptForm settings={settings} />
   </AdminPage>;

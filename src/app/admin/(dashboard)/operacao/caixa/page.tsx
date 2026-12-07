@@ -1,4 +1,5 @@
-import { Banknote, CircleDot, ClipboardList, DoorClosed, ScanBarcode, Search } from "lucide-react";
+import { Banknote, CircleDot, ClipboardList, DoorClosed, ScanBarcode, Search, ShoppingBag, Wallet } from "lucide-react";
+import { AdminBadge, AdminMeasure, AdminSectionTitle } from "@/components/admin/admin-visual";
 import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
 import { adminPanel } from "@/components/admin/admin-controls";
 import { FormInput } from "@/components/admin/form-input";
@@ -29,31 +30,29 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const refunded = totals?.payments.reduce((sum, payment) => sum + payment.returns, 0) ?? 0;
 
   return (
-    <AdminPage title="Caixa" description="Abra o caixa, confira os pagamentos do balcão e feche com o dinheiro contado."
+    <AdminPage title="Caixa" appearance={{ tone: "emerald", icon: Wallet }} description="Abra o caixa, confira os pagamentos do balcão e feche com o dinheiro contado."
       saved={query.saved === "1"} actions={<Button href="/admin/operacao/balcao"><ScanBarcode className="size-4" aria-hidden /> Ir para o balcão</Button>}>
       <section className={adminPanel} aria-labelledby="cash-status">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="cash-status" className="text-lg font-bold">Caixa atual</h2>
+            <AdminSectionTitle id="cash-status" icon={Wallet} tone="emerald">Caixa atual</AdminSectionTitle>
             {current && <p className="mt-1 text-sm text-stone-600">Aberto por {current.openedBy} em {storeDateTime.format(current.openedAt)}</p>}
           </div>
-          <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold " + (current ? "bg-emerald-100 text-emerald-900" : "bg-stone-100 text-stone-700")}>
-            {current ? <CircleDot className="size-4" aria-hidden /> : <DoorClosed className="size-4" aria-hidden />}{current ? "Aberto" : "Fechado"}
-          </span>
+          <AdminBadge tone={current ? "emerald" : "stone"} icon={current ? CircleDot : DoorClosed}>{current ? "Aberto" : "Fechado"}</AdminBadge>
         </div>
         {current && totals ? <>
           <dl className="grid gap-2 sm:grid-cols-3">
-            <div className="rounded-xl border border-line bg-stone-50 p-3"><dt className="text-sm">Dinheiro inicial</dt><dd className="text-xl font-bold tabular-nums">{money(current.openingCash)}</dd></div>
-            <div className="rounded-xl border border-line bg-stone-50 p-3"><dt className="text-sm">Vendas do balcão · {totals.salesCount}</dt><dd className="text-xl font-bold tabular-nums">{money(gross)}</dd></div>
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><dt className="text-sm">Dinheiro esperado na gaveta</dt><dd className="text-xl font-bold tabular-nums">{money(totals.expectedCash)}</dd></div>
+            <AdminMeasure label="Dinheiro inicial" value={money(current.openingCash)} tone="sky" icon={Banknote} />
+            <AdminMeasure label={"Vendas do balcão · " + totals.salesCount} value={money(gross)} tone="emerald" icon={ShoppingBag} />
+            <AdminMeasure label="Dinheiro esperado na gaveta" value={money(totals.expectedCash)} emphasis icon={Wallet} />
           </dl>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead><tr className="border-b border-line"><th className="py-2" scope="col">Pagamento</th><th scope="col" className="py-2 text-right">Vendas</th><th scope="col" className="py-2 text-right">Devoluções</th><th scope="col" className="py-2 text-right">Líquido</th></tr></thead>
+            <table className="w-full min-w-[23rem] text-left text-sm">
+              <thead className="bg-emerald-50 text-emerald-950"><tr className="border-b border-emerald-200"><th className="py-2 pl-2" scope="col">Pagamento</th><th scope="col" className="py-2 text-right">Vendas</th><th scope="col" className="py-2 text-right">Devoluções</th><th scope="col" className="py-2 text-right">Líquido</th></tr></thead>
               <tbody>{totals.payments.map(row => <tr key={row.payment} className="border-b border-line">
-                <th scope="row" className="py-2 font-medium">{storePaymentLabels[row.payment]}</th>
+                <th scope="row" className="py-2 pl-2 font-semibold">{storePaymentLabels[row.payment]}</th>
                 <td className="text-right tabular-nums">{money(row.sales)}</td>
-                <td className="text-right tabular-nums">{money(row.returns)}</td>
+                <td className={"text-right tabular-nums " + (row.returns ? "font-semibold text-rose-800" : "text-stone-600")}>{money(row.returns)}</td>
                 <td className="text-right font-semibold tabular-nums">{money(row.sales - row.returns)}</td>
               </tr>)}</tbody>
             </table>
@@ -64,7 +63,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
       </section>
       <section className="grid gap-3" aria-labelledby="cash-sales">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="cash-sales" className="flex items-center gap-2 text-lg font-bold"><ClipboardList className="size-5" aria-hidden /> Vendas do balcão</h2>
+          <AdminSectionTitle id="cash-sales" icon={ClipboardList} tone="sky">Vendas do balcão</AdminSectionTitle>
           <form className="flex flex-wrap items-end gap-2" action="/admin/operacao/caixa">
             <FormInput label="Número da venda" name="venda" defaultValue={code} placeholder="B-000001" />
             <Button type="submit" variant="secondary"><Search className="size-4" aria-hidden /> Buscar</Button>
@@ -73,7 +72,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
         </div>
         {!sales.length && <p className={adminPanel + " text-sm text-stone-600"}>{code ? "Venda não encontrada." : "As vendas registradas aparecem aqui."}</p>}
         {sales.map(sale => <AdminRecord key={sale.id} title={saleNumber(sale.number) + " · " + money(sale.total)}
-          meta={sale.returnedAt ? "Devolvida" : storePaymentLabels[sale.payment] + " · " + storeDateTime.format(sale.createdAt)}>
+          tone={sale.returnedAt ? "rose" : "emerald"} meta={sale.returnedAt ? "Devolvida" : storePaymentLabels[sale.payment] + " · " + storeDateTime.format(sale.createdAt)}>
           <ul className="divide-y divide-line text-sm">{sale.lines.map(line => <li key={line.id} className="flex flex-wrap justify-between gap-1 py-2">
             <span>{line.quantity} × {line.name} <span className="text-stone-600">({line.code})</span></span>
             <strong className="tabular-nums">{money(line.quantity * line.unitPrice)}</strong>
@@ -90,10 +89,10 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
         </AdminRecord>)}
       </section>
       <section className="grid gap-3" aria-labelledby="cash-history">
-        <h2 id="cash-history" className="flex items-center gap-2 text-lg font-bold"><Banknote className="size-5" aria-hidden /> Últimos fechamentos</h2>
+        <AdminSectionTitle id="cash-history" icon={Banknote} tone="emerald">Últimos fechamentos</AdminSectionTitle>
         {!closed.length && <p className={adminPanel + " text-sm text-stone-600"}>Nenhum caixa fechado ainda.</p>}
         {closed.map(session => <AdminRecord key={session.id} title={storeDateTime.format(session.closedAt!)}
-          meta={session.countedCash === session.expectedCash ? "Conferido" : "Com diferença"}>
+          tone={session.countedCash === session.expectedCash ? "emerald" : "amber"} meta={session.countedCash === session.expectedCash ? "Conferido" : "Com diferença"}>
           <p className="text-sm">Fechado por {session.closedBy} · Abertura em {storeDateTime.format(session.openedAt)}</p>
           <dl className="grid gap-2 text-sm sm:grid-cols-3">
             <div><dt>Dinheiro esperado</dt><dd className="font-semibold">{money(session.expectedCash ?? 0)}</dd></div>

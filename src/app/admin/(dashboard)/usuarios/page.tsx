@@ -1,13 +1,20 @@
+import { ShieldCheck, UserPlus, Users } from "lucide-react";
 import { deleteAdminUser, saveAdminUser } from "@/app/admin/actions";
 import { AdminPage, AdminRecord } from "@/components/admin/admin-page";
 import { Alert } from "@/components/admin/alert";
 import { adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
+import { AdminSectionTitle, adminTones, type AdminTone } from "@/components/admin/admin-visual";
+import { cn } from "@/lib/utils";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
 import { PasswordResetLink } from "@/components/admin/password-reset-link";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
 import { adminRoles, normalizeAdminRole, roleDescriptions, roleLabels } from "@/lib/admin-permissions";
 import { prisma } from "@/lib/prisma";
+
+const roleTone = {
+  owner: "amber", admin: "amber", seller: "indigo", cashier: "emerald", stock: "sky", editor: "violet", media: "stone", catalog: "sky",
+} as const satisfies Record<(typeof adminRoles)[number], AdminTone>;
 
 type PageProps = {
   searchParams: Promise<{ saved?: string; erro?: string }>;
@@ -64,6 +71,7 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
   return (
     <AdminPage
       title="Usuários"
+      appearance={{ tone: "indigo", icon: Users }}
       description="Gerencie contas, permissões e links de redefinição de senha."
       saved={params.saved === "1"}
     >
@@ -71,20 +79,20 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
       <AdminRecord title="Perfis disponíveis">
         <div className="grid gap-3 md:grid-cols-2">
           {adminRoles.map((role) => (
-            <div key={role} className="rounded-md border border-brand-dark/10 bg-white p-4">
-              <p className="text-sm font-semibold text-brand-dark">{roleLabels[role]}</p>
-              <p className="mt-1 text-xs leading-5 text-brand-dark/55">{roleDescriptions[role]}</p>
+            <div key={role} className={cn("rounded-xl border p-4", adminTones[roleTone[role]].surface)}>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-brand-dark"><ShieldCheck className="size-4 shrink-0" aria-hidden />{roleLabels[role]}</p>
+              <p className="mt-1 text-xs leading-5 text-stone-700">{roleDescriptions[role]}</p>
             </div>
           ))}
         </div>
       </AdminRecord>
       <section className={adminPanel}>
-        <h2 className="text-lg font-semibold text-brand-dark">Novo funcionário</h2>
+        <AdminSectionTitle icon={UserPlus} tone="indigo">Novo funcionário</AdminSectionTitle>
         <UserForm isOwner={isOwner} />
       </section>
       <div className="grid gap-4">
         {users.map((user) => (
-          <AdminRecord key={user.id} title={user.name} meta={roleLabels[normalizeAdminRole(user.role)] + (user.isActive ? " · Ativo" : " · Inativo")}>
+          <AdminRecord key={user.id} title={user.name} tone={user.isActive ? roleTone[normalizeAdminRole(user.role)] : "stone"} meta={roleLabels[normalizeAdminRole(user.role)] + (user.isActive ? " · Ativo" : " · Inativo")}>
             {user.role === "owner" && !isOwner ? <p className="text-sm text-stone-600">Conta gerenciada pelos sócios.</p> : <>
             <UserForm user={user} isOwner={isOwner} />
             {user.isActive && <PasswordResetLink userId={user.id} />}

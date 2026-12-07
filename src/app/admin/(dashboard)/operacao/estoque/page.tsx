@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowDownToLine, ClipboardList, PackagePlus, Search } from "lucide-react";
+import { ArrowDownToLine, ClipboardList, Package, PackagePlus, Printer, Search } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { adminAction, adminNameLink, adminPanel } from "@/components/admin/admin-controls";
 import { AdminPage } from "@/components/admin/admin-page";
+import { AdminBadge, AdminSectionTitle } from "@/components/admin/admin-visual";
 import { FormInput, FormSelect } from "@/components/admin/form-input";
 import { PhysicalCountForm, StoreStockImport } from "@/components/admin/store-inventory-forms";
 import { Button } from "@/components/ui/button";
@@ -48,16 +49,16 @@ export default async function StockPage({ searchParams }: {
   }
 
   return (
-    <AdminPage title="Estoque físico" description="Confira as unidades da loja. As vendas de balcão e os pedidos online confirmados usam este saldo."
+    <AdminPage title="Estoque físico" appearance={{ tone: "sky", icon: Package }} description="Confira as unidades da loja. As vendas de balcão e os pedidos online confirmados usam este saldo."
       actions={<>
         {canEditProducts && <Button href="/admin/catalogo/novo" variant="secondary"><PackagePlus className="size-4" aria-hidden /> Cadastrar produto</Button>}
         <a href={stockPath + "/exportar"} download className={adminAction}><ArrowDownToLine className="size-4" aria-hidden /> Baixar planilha</a>
       </>}>
       <StoreStockImport />
       <section className={adminPanel} aria-labelledby="stock-position">
-        <h2 className="text-lg font-bold" id="stock-position">Posição de estoque</h2>
-        <form action={stockPath} className="flex flex-wrap items-end gap-2">
-          <FormInput label="Produto, código ou código de barras" name="busca" defaultValue={term} placeholder="Buscar produto" className="min-w-56 flex-1" />
+        <AdminSectionTitle id="stock-position" tone="sky" icon={Package}>Posição de estoque</AdminSectionTitle>
+        <form action={stockPath} className="flex flex-wrap items-end gap-2 rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+          <FormInput label="Produto, código ou código de barras" name="busca" defaultValue={term} placeholder="Buscar produto" className="min-w-0 flex-1 basis-52" />
           <FormSelect label="Saldo físico" name="saldo" defaultValue={stockFilter} options={[
             { value: "", label: "Todos os saldos" }, { value: "sem-contagem", label: "Sem contagem" }, { value: "zerado", label: "Zerado" },
           ]} />
@@ -67,18 +68,21 @@ export default async function StockPage({ searchParams }: {
         {!products.length ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-stone-600">Nenhum produto encontrado.</p>
           : <div className="overflow-x-auto">
             <table className="w-full min-w-[36rem] text-left text-sm">
-              <thead className="bg-stone-100"><tr><th scope="col" className="p-3">Produto</th><th scope="col" className="p-3">Saldo físico</th>
+              <thead className="bg-sky-100/70 text-sky-950"><tr><th scope="col" className="p-3">Produto</th><th scope="col" className="p-3">Saldo físico</th>
                 <th scope="col" className="p-3">Disponível online</th><th scope="col" className="p-3">Conferência</th></tr></thead>
-              <tbody>{products.map(product => <tr key={product.id} className="border-b border-line align-top">
+              <tbody>{products.map(product => <tr key={product.id} className="border-b border-sky-100 align-top hover:bg-sky-50/55">
                 <th scope="row" className="p-3 font-normal">
                   {canEditProducts ? <Link href={"/admin/catalogo/" + product.id} className={adminNameLink}>{product.name}</Link>
                     : <strong>{product.name}</strong>}
                   <span className="mt-0.5 block text-xs text-stone-600">{product.code}{product.barcode ? " · " + product.barcode : ""} · {product.inventoryUnit}</span>
-                  <Link href={"/admin/imprimir/etiqueta/" + product.id} className={adminAction + " mt-1 min-h-7 px-2 py-0.5 text-xs"}>Imprimir etiqueta</Link>
+                  <Link href={"/admin/imprimir/etiqueta/" + product.id} className={adminAction + " mt-1 min-h-7 border-sky-200 px-2 py-0.5 text-xs text-sky-950"}><Printer className="size-3.5" aria-hidden /> Imprimir etiqueta</Link>
                 </th>
-                <td className="p-3 font-semibold tabular-nums">{product.physicalStock === null
-                  ? <span className="rounded-md bg-amber-100 px-2 py-1 text-xs text-amber-900">Sem contagem</span> : product.physicalStock}</td>
-                <td className="p-3 tabular-nums">{product.active ? onlineAvailable(product) : "Oculto"}</td>
+                <td className="p-3 tabular-nums">{product.physicalStock === null
+                  ? <AdminBadge tone="amber">Sem contagem</AdminBadge>
+                  : <AdminBadge tone={product.physicalStock === 0 ? "rose" : "sky"}>{product.physicalStock}</AdminBadge>}</td>
+                <td className="p-3 tabular-nums">{product.active
+                  ? <AdminBadge tone={onlineAvailable(product) > 0 ? "emerald" : "stone"}>{onlineAvailable(product)}</AdminBadge>
+                  : <AdminBadge>Oculto</AdminBadge>}</td>
                 <td className="p-2"><PhysicalCountForm product={{ id: product.id, physicalStock: product.physicalStock }} /></td>
               </tr>)}</tbody>
             </table>
@@ -92,7 +96,7 @@ export default async function StockPage({ searchParams }: {
         </nav>
       </section>
       <section className={adminPanel} aria-labelledby="stock-movements">
-        <h2 className="flex items-center gap-2 text-lg font-bold" id="stock-movements"><ClipboardList className="size-5" aria-hidden /> Movimentações recentes</h2>
+        <AdminSectionTitle id="stock-movements" tone="indigo" icon={ClipboardList}>Movimentações recentes</AdminSectionTitle>
         {movements.length === 0 ? <p className="text-sm text-stone-600">As conferências, vendas e devoluções aparecem aqui.</p>
           : <ul className="divide-y divide-line">{movements.map(movement => <li key={movement.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
             <div>
@@ -101,7 +105,7 @@ export default async function StockPage({ searchParams }: {
                 {movement.reference ? " · " + movement.reference : ""}{movement.operator ? " · " + movement.operator : ""}</p>
               {movement.note && <p className="text-sm text-stone-600">{movement.note}</p>}
             </div>
-            <p className="text-sm tabular-nums"><strong>{movement.difference > 0 ? "+" : ""}{movement.difference}</strong> · Saldo {movement.balance}</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums"><AdminBadge tone={movement.difference > 0 ? "emerald" : movement.difference < 0 ? "rose" : "stone"}>{movement.difference > 0 ? "+" : ""}{movement.difference}</AdminBadge> Saldo {movement.balance}</p>
           </li>)}</ul>}
       </section>
     </AdminPage>

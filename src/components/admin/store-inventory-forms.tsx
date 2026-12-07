@@ -5,13 +5,15 @@ import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { applyStockFileAction, countStockAction, previewStockFileAction } from "@/app/admin/store-actions";
 import { adminAction, adminPanel } from "@/components/admin/admin-controls";
 import { Alert } from "@/components/admin/alert";
+import { AdminBadge, adminTones } from "@/components/admin/admin-visual";
+import { cn } from "@/lib/utils";
 import { FormInput } from "@/components/admin/form-input";
 import { Button } from "@/components/ui/button";
 
 export function PhysicalCountForm({ product }: { product: { id: string; physicalStock: number | null } }) {
   const [state, action, pending] = useActionState(countStockAction, {});
-  return <details className="rounded-lg border border-line open:bg-stone-50">
-    <summary className={adminAction + " w-full cursor-pointer border-0"}>{product.physicalStock === null ? "Conferir saldo" : "Ajustar saldo"}</summary>
+  return <details className="rounded-lg border border-sky-200 bg-white open:bg-sky-50/70">
+    <summary className={cn(adminAction, "w-full cursor-pointer border-0 bg-sky-50 text-sky-950 hover:bg-sky-100")}>{product.physicalStock === null ? "Conferir saldo" : "Ajustar saldo"}</summary>
     <form action={action} className="grid min-w-52 gap-2 p-2.5">
       <input type="hidden" name="id" value={product.id} />
       <input type="hidden" name="expected" value={product.physicalStock ?? "null"} />
@@ -97,9 +99,9 @@ export function StoreStockImport() {
     });
   }
 
-  return <details className={adminPanel + " [&[open]>summary]:mb-4"}>
+  return <details className={cn(adminPanel, adminTones.sky.surface, "[&[open]>summary]:mb-4")}>
     <summary className="flex cursor-pointer list-none items-center gap-2 text-base font-bold [&::-webkit-details-marker]:hidden">
-      <FileUp className="size-5" aria-hidden /> Conferir pela planilha
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sky-700 text-white"><FileUp className="size-4" aria-hidden /></span> Conferir pela planilha
     </summary>
     <div className="grid gap-4">
       <p className="text-sm text-stone-700">Use um CSV com Código e Quantidade ou o Livro de Inventário do Hiper. Você confere os produtos antes de salvar o saldo físico.</p>
@@ -123,7 +125,7 @@ export function StoreStockImport() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[33rem] text-left text-sm">
-            <thead className="bg-stone-100"><tr>
+            <thead className="bg-sky-100 text-sky-950"><tr>
               <th scope="col" className="p-2">Selecionar</th><th scope="col" className="p-2">Produto</th>
               <th scope="col" className="p-2">Saldo físico</th><th scope="col" className="p-2">Na planilha</th><th scope="col" className="p-2">Situação</th>
             </tr></thead>
@@ -138,7 +140,7 @@ export function StoreStockImport() {
                 {row.item && <span className="block text-xs text-stone-600">{row.item.code}</span>}</th>
               <td className="p-2 tabular-nums">{row.item?.expected ?? "—"}</td>
               <td className="p-2 tabular-nums">{row.quantity ?? "—"}</td>
-              <td className={"p-2 " + (row.error ? "text-amber-900" : "text-stone-600")}>{row.error || (canApply(row) ? "Para confirmar" : "Sem mudança")}</td>
+              <td className="p-2"><AdminBadge tone={row.error ? "rose" : canApply(row) ? "amber" : "stone"}>{row.error || (canApply(row) ? "Para confirmar" : "Sem mudança")}</AdminBadge></td>
             </tr>)}</tbody>
           </table>
         </div>

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { Check, FileText, Package, Printer, ShoppingBag, Wallet } from "lucide-react";
+import { Check, FileText, Package, Printer, ScanBarcode, ShoppingBag, Wallet } from "lucide-react";
 import { Alert } from "@/components/admin/alert";
 import { adminPanel } from "@/components/admin/admin-controls";
+import { AdminSectionTitle } from "@/components/admin/admin-visual";
 import { AdminPage } from "@/components/admin/admin-page";
 import { StoreInstall } from "@/components/admin/store-install";
 import { StoreCounter } from "@/components/admin/store-counter";
@@ -29,7 +30,7 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
   const usableQuote = quote && quoteStatus(quote) === "Em aberto" ? quote : null;
 
   return (
-    <AdminPage title="Balcão" description="Busque os produtos, confira a venda e registre o pagamento." actions={<>
+    <AdminPage title="Balcão" appearance={{ tone: "amber", icon: ScanBarcode }} description="Busque os produtos, confira a venda e registre o pagamento." actions={<>
       {canCash && <Button href="/admin/operacao/caixa" variant="secondary"><Wallet className="size-4" aria-hidden /> Caixa</Button>}
       {can(user.role, "manageStock") && <Button href="/admin/operacao/estoque" variant="secondary"><Package className="size-4" aria-hidden /> Estoque físico</Button>}
       {can(user.role, "manageOrders") && <Button href="/admin/pedidos" variant="secondary"><ShoppingBag className="size-4" aria-hidden /> Pedidos online</Button>}
@@ -50,7 +51,7 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
         quote={usableQuote ? quoteDraft(usableQuote) : undefined}
         settings={{ minimumInstallment: settings.minimumInstallment, maxInstallments: settings.maxInstallments, installmentsEnabled: settings.installmentsEnabled }} />
         : !session && <section className={adminPanel}>
-          <h2 className="text-lg font-bold">Caixa fechado</h2>
+          <AdminSectionTitle tone="amber" icon={Wallet}>Caixa fechado</AdminSectionTitle>
           <p className="text-sm text-stone-700">Para começar a vender, informe o dinheiro disponível no caixa.</p>
           {canCash ? <Button href="/admin/operacao/caixa" className="w-fit">Abrir caixa</Button>
             : <p className="text-sm text-stone-700">Peça ao operador de caixa para abrir o turno.</p>}
