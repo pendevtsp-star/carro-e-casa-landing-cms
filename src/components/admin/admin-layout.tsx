@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Pin, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { adminNavigation, currentAdminNavigation } from "@/lib/admin-navigation";
@@ -10,8 +10,17 @@ import { additionalAdminRoles, normalizeAdminRole, roleLabels, type AdminAccess 
 import { cn } from "@/lib/utils";
 
 export function AdminLayout({ children, access, name }: { children: React.ReactNode; access: AdminAccess; name: string }) {
-  const [expanded, setExpanded] = useState(true);
-  const mobileMenu = useRef<HTMLDialogElement>(null);
+  const [pinned, setPinned] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
+
+  function openMenu() {
+    if (menu.current?.open) return;
+    menu.current?.showModal();
+    setDrawerOpen(true);
+  }
+
+  function closeMenu() { menu.current?.close(); }
   const pathname = usePathname();
   const active = currentAdminNavigation(access, pathname);
   const storeNav = active?.group === "Loja online" ? adminNavigation(access).find(group => group.label === active.group) : undefined;
@@ -24,29 +33,37 @@ export function AdminLayout({ children, access, name }: { children: React.ReactN
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2">
         Ir para o conteúdo
       </a>
-      <aside id="admin-desktop-menu" hidden={!expanded} className="max-lg:hidden lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:self-start lg:overflow-y-auto lg:bg-brand-dark">
+      {pinned && <aside id="admin-desktop-menu" className="max-lg:hidden lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:self-start">
         <AdminSidebar access={access} />
-      </aside>
-      <dialog ref={mobileMenu} id="admin-mobile-menu" data-admin-menu aria-label="Menu do painel"
-        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-80 max-w-[calc(100vw-2rem)] overflow-y-auto bg-brand-dark text-white backdrop:bg-black/55">
-        <div className="flex items-center justify-end px-4 pt-4">
-          <button type="button" autoFocus aria-label="Fechar menu"
-            className="grid size-10 place-items-center rounded-lg border border-white/20 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-brand"
-            onClick={() => mobileMenu.current?.close()}><X className="size-5" aria-hidden /></button>
+      </aside>}
+      <dialog ref={menu} id="admin-drawer-menu" data-admin-menu aria-label="Menu do painel" onClose={() => setDrawerOpen(false)}
+        onClick={event => {
+          if (event.target === event.currentTarget || (event.target instanceof HTMLElement && event.target.hasAttribute("data-admin-menu-backdrop"))) closeMenu();
+        }}
+        className="fixed inset-0 m-0 h-dvh w-dvw max-h-none max-w-none overflow-hidden bg-transparent p-0 text-white backdrop:bg-black/55">
+        <div data-admin-menu-backdrop className="absolute inset-0" aria-hidden="true" />
+        <div className="relative h-full w-80 max-w-[calc(100%-2rem)] overflow-hidden bg-brand-dark shadow-2xl">
+          <AdminSidebar access={access} onNavigate={closeMenu} controls={<div className="flex shrink-0 gap-1.5">
+            <button type="button" aria-label="Fixar menu lateral" title="Fixar menu lateral"
+              className="hidden size-9 place-items-center rounded-lg border border-white/20 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-brand lg:grid"
+              onClick={() => { setPinned(true); closeMenu(); }}><Pin className="size-4" aria-hidden /></button>
+            <button type="button" autoFocus aria-label="Fechar menu"
+              className="grid size-9 place-items-center rounded-lg border border-white/20 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-brand"
+              onClick={closeMenu}><X className="size-4" aria-hidden /></button>
+          </div>} />
         </div>
-        <AdminSidebar access={access} onNavigate={() => mobileMenu.current?.close()} />
       </dialog>
       <div className="min-w-0">
         <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <button type="button" aria-label="Abrir menu" aria-haspopup="dialog" aria-controls="admin-mobile-menu"
-              className={toggleStyle + " lg:hidden"} onClick={() => mobileMenu.current?.showModal()}>
+            <button type="button" aria-label="Abrir menu" aria-haspopup="dialog" aria-controls="admin-drawer-menu" aria-expanded={drawerOpen}
+              className={toggleStyle + " lg:hidden"} onClick={openMenu}>
               <Menu className="size-5" aria-hidden />
             </button>
-            <button type="button" aria-expanded={expanded} aria-controls="admin-desktop-menu"
-              aria-label={expanded ? "Recolher menu" : "Abrir menu"} title={expanded ? "Recolher menu" : "Abrir menu"}
-              className={toggleStyle + " max-lg:hidden"} onClick={() => setExpanded(!expanded)}>
-              {expanded ? <PanelLeftClose className="size-5" aria-hidden /> : <PanelLeftOpen className="size-5" aria-hidden />}
+            <button type="button" aria-expanded={pinned || drawerOpen} aria-controls={pinned ? "admin-desktop-menu" : "admin-drawer-menu"}
+              aria-haspopup={pinned ? undefined : "dialog"} aria-label={pinned ? "Recolher menu" : "Abrir menu"} title={pinned ? "Recolher menu" : "Abrir menu"}
+              className={toggleStyle + " max-lg:hidden"} onClick={() => pinned ? setPinned(false) : openMenu()}>
+              {pinned ? <PanelLeftClose className="size-5" aria-hidden /> : <PanelLeftOpen className="size-5" aria-hidden />}
             </button>
             <nav aria-label="Localização no painel" className="flex min-w-0 items-center gap-2 text-sm">
               {active ? <>
