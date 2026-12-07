@@ -84,12 +84,13 @@ export default async function PrintStoreDocument({ params }: { params: Promise<{
   }
   if (tipo === "compra") {
     await requireCapability("manageStore");
-    const order = await prisma.storePurchase.findUnique({ where: { id }, include: { supplier: true, lines: { orderBy: { name: "asc" } } } });
+    const order = await prisma.storePurchase.findUnique({ where: { id }, include: { supplier: true, carrier: { select: { name: true } }, lines: { orderBy: { name: "asc" } } } });
     if (!order) notFound();
     const settings = await getStoreReceiptSettings();
     return <Document settings={settings} title={"Pedido de compra " + purchaseNumber(order.number)} subtitle={order.status === "DRAFT" ? "Rascunho" : storeDateTime.format(order.createdAt)}
       back={purchasesPath + "/" + id} thermal={false}>
       <p>Fornecedor {order.supplier.name}{order.supplier.taxId && " · " + order.supplier.taxId}</p>
+      {order.carrier && <p><strong>Transportadora</strong> · {order.carrier.name}</p>}
       {order.expectedOn && <p>Previsão de entrega {displayDay(order.expectedOn)}</p>}
       <div className="mt-3"><Items lines={order.lines.map(line => ({ ...line, unitPrice: line.unitCost }))} showCode /></div>
       <Amounts subtotal={order.total} total={order.total} discount={0} deliveryFee={0} />

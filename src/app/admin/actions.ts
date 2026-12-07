@@ -23,6 +23,8 @@ import {
   isLoginBlocked,
 } from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
+import { StoreError } from "@/lib/store-stock";
+import { attachAdminToTeam, teamPath } from "@/lib/store-team";
 import { saveImageFromForm } from "@/lib/admin-media";
 import {
   emptyToNull,
@@ -766,6 +768,7 @@ export async function saveAdminUser(formData: FormData) {
   const actor = await requireCapability("manageUsers");
   const id = formString(formData, "id");
   const password = formString(formData, "password");
+  const teamMemberId = formString(formData, "teamMemberId");
   const data = z.object({
     name: shortText.max(120),
     email: z.string().email().max(254),
@@ -781,8 +784,13 @@ export async function saveAdminUser(formData: FormData) {
     institutionalEmail: emptyToNull(formData.get("institutionalEmail")),
     isActive: formBool(formData, "isActive"),
   });
-  const fail = (text: string): never => redirect("/admin/usuarios?erro=" + encodeURIComponent(text));
+  const validTeamLink = !id && /^[a-z0-9]{1,64}$/i.test(teamMemberId);
+  const fail = (text: string): never => {
+    const query = new URLSearchParams({ erro: text, ...(validTeamLink ? { equipe: teamMemberId } : {}) });
+    redirect("/admin/usuarios?" + query + (validTeamLink ? "#novo-usuario" : ""));
+  };
   if (!data.success) fail("Confira o nome, e-mail e perfil de acesso.");
+  if (teamMemberId && !validTeamLink) fail("Selecione uma ficha de equipe válida.");
   const member = { ...data.data!, extraRoles: additionalAdminRoles(data.data!.role, data.data!.extraRoles) };
   if ((!id || password) && (password.length < 12 || Buffer.byteLength(password, "utf8") > 72)) {
     fail("Use uma senha de pelo menos 12 caracteres e até 72 bytes.");
@@ -796,21 +804,32 @@ export async function saveAdminUser(formData: FormData) {
     if (current) {
       const rolesChanged = member.role !== current.role || JSON.stringify(member.extraRoles) !== JSON.stringify(current.extraRoles);
       const revoke = Boolean(passwordHash || rolesChanged || !member.isActive || member.email !== current.email);
-      const changed = await prisma.adminUser.updateMany({
-        where: { id, updatedAt: current.updatedAt },
-        data: {
-          ...member, passwordHash,
-          ...(revoke ? { passwordVersion: { increment: 1 }, passwordResetHash: null, passwordResetUntil: null } : {}),
-        },
+      await prisma.$transaction(async tx => {
+        const changed = await tx.adminUser.updateMany({
+          where: { id, updatedAt: current.updatedAt },
+          data: {
+            ...member, passwordHash,
+            ...(revoke ? { passwordVersion: { increment: 1 }, passwordResetHash: null, passwordResetUntil: null } : {}),
+          },
+        });
+        if (!changed.count) throw new StoreError("A conta mudou. Confira os dados antes de salvar.");
+        if (member.name !== current.name || member.isActive !== current.isActive) {
+          await tx.storeTeamMember.updateMany({ where: { userId: id }, data: { name: member.name, active: member.isActive } });
+        }
       });
-      if (!changed.count) fail("A conta mudou. Confira os dados antes de salvar.");
     } else {
-      await prisma.adminUser.create({ data: { ...member, passwordHash: passwordHash! } });
+      await prisma.$transaction(async tx => {
+        const user = await tx.adminUser.create({ data: { ...member, passwordHash: passwordHash! },
+          select: { id: true, name: true, isActive: true } });
+        await attachAdminToTeam(tx, user, teamMemberId || undefined);
+      });
     }
   } catch (error) {
+    if (error instanceof StoreError) fail(error.message);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") fail("Já existe uma conta com esse e-mail.");
     throw error;
   }
+  revalidatePath(teamPath);
   redirectSaved("/admin/usuarios");
 }
 
@@ -822,5 +841,6 @@ export async function deleteAdminUser(formData: FormData) {
     redirect("/admin/usuarios?erro=" + encodeURIComponent("Esta conta não pode ser excluída por você."));
   }
   if (user) await prisma.adminUser.deleteMany({ where: { id, updatedAt: user.updatedAt } });
+  revalidatePath(teamPath);
   redirectSaved("/admin/usuarios");
 }

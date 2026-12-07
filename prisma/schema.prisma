@@ -21,6 +21,7 @@ model AdminUser {
   isActive           Boolean  @default(true)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+  teamMember         StoreTeamMember?
 }
 
 model SiteSetting {
@@ -406,7 +407,10 @@ model CatalogOrder {
   repeatCnpj       String?
   repeatDetails    Json?
   stockMovements   StoreStockMovement[]
+  carrierId        String?
+  carrier          StoreCarrier? @relation(fields: [carrierId], references: [id], onDelete: Restrict)
 
+  @@index([carrierId])
   @@index([couponCode, couponCustomerKey])
   @@index([repeatCustomerId, confirmedAt])
   @@index([repeatCustomerId, repeatCnpj, confirmedAt])
@@ -523,6 +527,33 @@ enum StoreAccountDirection {
   RECEIVABLE
 }
 
+model StoreCarrier {
+  id        String @id @default(cuid())
+  name      String
+  taxId     String? @unique
+  contact   String?
+  phone     String?
+  email     String?
+  active    Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    CatalogOrder[]
+  purchases StorePurchase[]
+}
+
+model StoreTeamMember {
+  id        String @id @default(cuid())
+  userId    String? @unique
+  user      AdminUser? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  jobTitle  String?
+  phone     String?
+  email     String?
+  active    Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model StoreSupplier {
   id          String   @id @default(cuid())
   name        String
@@ -543,6 +574,8 @@ model StorePurchase {
   requestId  String              @unique
   supplierId String
   supplier   StoreSupplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  carrierId  String?
+  carrier    StoreCarrier?       @relation(fields: [carrierId], references: [id], onDelete: Restrict)
   status     StorePurchaseStatus @default(DRAFT)
   total      Int
   expectedOn DateTime?           @db.Date
@@ -556,6 +589,7 @@ model StorePurchase {
   lines      StorePurchaseLine[]
   receipts   StoreGoodsReceipt[]
 
+  @@index([carrierId])
   @@index([status, createdAt])
 }
 

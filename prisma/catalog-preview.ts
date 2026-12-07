@@ -23,7 +23,7 @@ async function main() {
     { email: "catalogo@preview.local", name: "Operação do catálogo", role: "catalog" },
     { email: "editor@preview.local", name: "Editor da landing", role: "editor" },
   ]) {
-    await prisma.adminUser.upsert({ where: { email: account.email }, create: { ...account, passwordHash }, update: { passwordHash } });
+    await prisma.adminUser.upsert({ where: { email: account.email }, create: { ...account, passwordHash, teamMember: { create: { name: account.name } } }, update: { passwordHash } });
   }
 
   const products = [

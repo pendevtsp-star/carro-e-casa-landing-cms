@@ -6,15 +6,17 @@ import { savePurchaseAction } from "@/app/admin/finance-actions";
 import { adminAction } from "@/components/admin/admin-controls";
 import { FinanceOperationForm, FinanceSubmit } from "@/components/admin/finance-operation-form";
 import { FormInput, FormSelect, FormTextarea } from "@/components/admin/form-input";
+import { CarrierSelect } from "@/components/admin/carrier-select";
 import { CurrencyInput } from "@/components/catalog/currency-input";
 import { money } from "@/lib/catalog";
+import type { CarrierOption } from "@/lib/store-carriers";
 
 type Product = { id: string; code: string; name: string; pricing: { purchaseCost: number } | null };
 type Line = { code: string; quantity: number; unitCost: number | null };
-type Draft = { id: string; version: string; supplierId: string; expectedOn: string; notes: string | null; lines: Line[] };
+type Draft = { id: string; version: string; supplierId: string; carrier?: CarrierOption | null; expectedOn: string; notes: string | null; lines: Line[] };
 
-export function StorePurchaseForm({ requestId, products, suppliers, draft }: {
-  requestId: string; products: Product[]; suppliers: { id: string; name: string }[]; draft?: Draft;
+export function StorePurchaseForm({ requestId, products, suppliers, carriers, draft }: {
+  requestId: string; products: Product[]; suppliers: { id: string; name: string }[]; carriers: CarrierOption[]; draft?: Draft;
 }) {
   const [rows, setRows] = useState(() => (draft?.lines ?? [{ code: "", quantity: 1, unitCost: null }]).map((line, key) => ({ ...line, key })));
   const next = useRef(rows.length);
@@ -27,9 +29,10 @@ export function StorePurchaseForm({ requestId, products, suppliers, draft }: {
   return <FinanceOperationForm action={savePurchaseAction}>
     <input type="hidden" name="requestId" value={requestId} />
     {draft && <><input type="hidden" name="id" value={draft.id} /><input type="hidden" name="version" value={draft.version} /></>}
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <FormSelect label="Fornecedor" name="supplierId" required defaultValue={draft?.supplierId ?? ""}
         options={[{ value: "", label: "Selecione o fornecedor" }, ...suppliers.map(item => ({ value: item.id, label: item.name }))]} />
+      <CarrierSelect carriers={carriers} assigned={draft?.carrier} />
       <FormInput label="Previsão de entrega (opcional)" name="expectedOn" type="date" defaultValue={draft?.expectedOn} />
     </div>
     <FormTextarea label="Observações para o fornecedor" name="notes" defaultValue={draft?.notes} rows={2} />

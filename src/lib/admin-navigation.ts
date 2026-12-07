@@ -20,6 +20,7 @@ const groups: { label: string; icon: LucideIcon; items: NavItem[] }[] = [
     { label: "Entrada de mercadoria", section: "Estoque e preços", href: "/admin/operacao/entradas", icon: Truck },
     { label: "Markup", section: "Estoque e preços", href: "/admin/operacao/markup", icon: Calculator },
     { label: "Impressão", section: "Estoque e preços", href: "/admin/operacao/impressao", icon: Printer },
+    { label: "Transportadoras", href: "/admin/operacao/transportadoras", icon: Truck },
   ] },
   { label: "Financeiro e compras", icon: Wallet, items: [
     { label: "Contas a pagar e receber", href: "/admin/operacao/contas", icon: Wallet },
@@ -50,6 +51,7 @@ const groups: { label: string; icon: LucideIcon; items: NavItem[] }[] = [
     { label: "Métricas do site", href: "/admin/metricas", icon: BarChart3 },
     { label: "Configurações do site", href: "/admin/configuracoes", icon: Settings },
     { label: "SEO", href: "/admin/seo", icon: Search },
+    { label: "Equipe", href: "/admin/equipe", icon: Users },
     { label: "Usuários", href: "/admin/usuarios", icon: Users },
   ] },
 ];

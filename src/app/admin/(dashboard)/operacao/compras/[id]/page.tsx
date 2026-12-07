@@ -1,17 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
-import { ClipboardList, PackagePlus, Printer } from "lucide-react";
+import { ClipboardList, PackagePlus, Printer, Truck } from "lucide-react";
+import { assignPurchaseCarrierAction } from "@/app/admin/operations-contacts-actions";
 import { changePurchaseAction } from "@/app/admin/finance-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminPanel } from "@/components/admin/admin-controls";
 import { AdminBadge, AdminSectionTitle } from "@/components/admin/admin-visual";
 import { FinanceOperationForm, FinanceSubmit } from "@/components/admin/finance-operation-form";
+import { CarrierSelect } from "@/components/admin/carrier-select";
 import { FormInput } from "@/components/admin/form-input";
 import { StorePurchaseForm } from "@/components/admin/store-purchase-form";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
 import { money } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { carriersPath, getActiveCarriers } from "@/lib/store-carriers";
 import { accountsPath, dayValue, displayDay, purchasesPath, suppliersPath } from "@/lib/store-finance";
 import { purchaseNumber, purchaseStates } from "@/lib/store-purchases";
 import { storeDateTime } from "@/lib/store-labels";
@@ -23,20 +26,21 @@ export default async function PurchasePage({ params, searchParams }: { params: P
   const [{ saved }, order] = await Promise.all([
     searchParams,
     id === "novo" ? null : prisma.storePurchase.findUnique({ where: { id }, include: {
-      supplier: true, lines: { orderBy: { name: "asc" } }, receipts: { orderBy: { receivedAt: "desc" },
+      supplier: true, carrier: { select: { id: true, name: true, active: true } }, lines: { orderBy: { name: "asc" } }, receipts: { orderBy: { receivedAt: "desc" },
         include: { account: { select: { id: true } } } },
     } }),
   ]);
   if (!order && id !== "novo") notFound();
   const draft = !order || order.status === "DRAFT";
-  const [products, suppliers] = await Promise.all([
+  const [products, suppliers, carriers] = await Promise.all([
     draft ? prisma.catalogProduct.findMany({ where: { archivedAt: null, isKit: false }, orderBy: { name: "asc" },
       select: { id: true, name: true, code: true, pricing: { select: { purchaseCost: true } } } }) : [],
     draft ? prisma.storeSupplier.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
+    draft || order?.status === "ORDERED" ? getActiveCarriers() : [],
   ]);
   const partial = order?.lines.some(line => line.received > 0) ?? false;
-  const editor = draft && (suppliers.length ? <StorePurchaseForm key={order?.updatedAt.toISOString()} products={products} suppliers={suppliers} requestId={randomUUID()}
-    draft={order ? { id, version: order.updatedAt.toISOString(), supplierId: order.supplierId,
+  const editor = draft && (suppliers.length ? <StorePurchaseForm key={order?.updatedAt.toISOString()} products={products} suppliers={suppliers} carriers={carriers} requestId={randomUUID()}
+    draft={order ? { id, version: order.updatedAt.toISOString(), supplierId: order.supplierId, carrier: order.carrier,
       expectedOn: order.expectedOn ? dayValue(order.expectedOn) : "", notes: order.notes, lines: order.lines.map(line => ({
         code: products.find(product => product.id === line.productId)?.code ?? line.code, quantity: line.quantity, unitCost: line.unitCost,
       })) } : undefined} /> : <Button href={suppliersPath} className="w-fit">Cadastrar um fornecedor ativo</Button>);
@@ -67,11 +71,22 @@ export default async function PurchasePage({ params, searchParams }: { params: P
           <td className="p-2">{money(line.unitCost)}</td>
         </tr>)}</tbody>
       </table></div>
+      {order.carrier && <p className="flex items-center gap-2 text-sm"><Truck className="size-4 text-sky-800" aria-hidden /><strong>Transportadora</strong> {order.carrier.name}{!order.carrier.active && " (inativa)"}</p>}
       {order.notes && <p className="whitespace-pre-wrap text-sm">{order.notes}</p>}
       {order.endReason && <p className="text-sm">Motivo do encerramento: {order.endReason}</p>}
     </section>}
     {draft && <section className={adminPanel}>
       {order ? <details><summary className="cursor-pointer font-semibold">Editar rascunho</summary><div className="mt-3">{editor}</div></details> : editor}
+    </section>}
+    {order?.status === "ORDERED" && <section className={adminPanel + " border-sky-200 bg-sky-50/60"}>
+      <AdminSectionTitle tone="sky" icon={Truck}>Transporte da compra</AdminSectionTitle>
+      {carriers.length || order.carrier ? <FinanceOperationForm key={order.updatedAt.toISOString()} action={assignPurchaseCarrierAction}
+        className="flex flex-wrap items-end gap-2">
+        <input name="id" type="hidden" value={id} />
+        <input name="version" type="hidden" value={order.updatedAt.toISOString()} />
+        <CarrierSelect carriers={carriers} assigned={order.carrier} className="min-w-0 flex-1 basis-48" />
+        <FinanceSubmit secondary>Salvar transportadora</FinanceSubmit>
+      </FinanceOperationForm> : <Button href={carriersPath} variant="secondary" className="w-fit">Cadastrar transportadora</Button>}
     </section>}
     {order && (order.status === "DRAFT" || order.status === "ORDERED") && <section className={adminPanel}>
       {order.status === "DRAFT" && <FinanceOperationForm action={changePurchaseAction}>

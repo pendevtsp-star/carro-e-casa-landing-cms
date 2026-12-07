@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { maxOrderCents } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { validateCarrier } from "@/lib/store-carriers";
 import { StoreError } from "@/lib/store-stock";
 
 export const purchaseNumber = (number: number) => "PC-" + String(number).padStart(6, "0");
@@ -19,7 +20,7 @@ async function lockPurchase(tx: Prisma.TransactionClient, id: string) {
 }
 
 export async function savePurchase(input: {
-  id?: string; version?: string; requestId: string; supplierId: string; expectedOn: Date | null; notes: string | null;
+  id?: string; version?: string; requestId: string; supplierId: string; carrierId?: string | null; expectedOn: Date | null; notes: string | null;
   lines: { productId: string; quantity: number; unitCost: number }[];
 }, operator: string) {
   const values = new Map(input.lines.map(line => [line.productId, line]));
@@ -34,13 +35,14 @@ export async function savePurchase(input: {
     }
     const supplier = await tx.storeSupplier.findUnique({ where: { id: input.supplierId }, select: { active: true } });
     if (!supplier?.active) throw new StoreError("Selecione um fornecedor ativo.");
+    if (input.carrierId !== undefined) await validateCarrier(tx, input.carrierId, old?.carrierId);
     const products = await tx.catalogProduct.findMany({
       where: { id: { in: [...values.keys()] }, archivedAt: null, isKit: false }, select: { id: true, code: true, name: true },
     });
     if (products.length !== values.size) throw new StoreError("Um ou mais produtos estão indisponíveis para compra.");
     const byId = new Map(products.map(product => [product.id, product]));
     const lines = input.lines.map(value => ({ ...value, name: byId.get(value.productId)!.name, code: byId.get(value.productId)!.code }));
-    const data = { supplierId: input.supplierId, expectedOn: input.expectedOn, notes: input.notes, total };
+    const data = { supplierId: input.supplierId, carrierId: input.carrierId, expectedOn: input.expectedOn, notes: input.notes, total };
     if (old) return tx.storePurchase.update({ where: { id: old.id }, data: { ...data, lines: { deleteMany: {}, create: lines } } });
     const inserted = await tx.storePurchase.createMany({ data: { ...data, requestId: input.requestId, createdBy: operator }, skipDuplicates: true });
     const purchase = await tx.storePurchase.findUniqueOrThrow({ where: { requestId: input.requestId } });
@@ -62,6 +64,17 @@ export async function changePurchase(id: string, next: "ORDERED" | "CLOSED" | "C
       return tx.storePurchase.update({ where: { id }, data: { status: next, endedAt: new Date(), endReason: reason } });
     }
     throw new StoreError("A situação atual do pedido não permite esta ação.");
+  });
+}
+
+export async function assignPurchaseCarrier(id: string, requested: string | null, version: string) {
+  return prisma.$transaction(async tx => {
+    const purchase = await lockPurchase(tx, id);
+    if (purchase.status !== "DRAFT" && purchase.status !== "ORDERED") throw new StoreError("O pedido de compra já foi encerrado.");
+    if (purchase.carrierId === requested) return;
+    if (purchase.updatedAt.toISOString() !== version) throw new StoreError("O pedido de compra mudou. Atualize a página.");
+    await validateCarrier(tx, requested, purchase.carrierId);
+    await tx.storePurchase.update({ where: { id }, data: { carrierId: requested } });
   });
 }
 

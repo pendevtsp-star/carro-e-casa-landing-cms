@@ -10,13 +10,14 @@ import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
 import { additionalAdminRoles, adminRoles, normalizeAdminRole, operationalRoles, roleDescriptions, roleLabels } from "@/lib/admin-permissions";
 import { prisma } from "@/lib/prisma";
+import { teamPath } from "@/lib/store-team";
 
 const roleTone = {
   owner: "amber", admin: "amber", seller: "indigo", cashier: "emerald", stock: "sky", editor: "violet", media: "stone", catalog: "sky",
 } as const satisfies Record<(typeof adminRoles)[number], AdminTone>;
 
 type PageProps = {
-  searchParams: Promise<{ saved?: string; erro?: string }>;
+  searchParams: Promise<{ saved?: string; erro?: string; equipe?: string }>;
 };
 
 async function getUsers() {
@@ -28,7 +29,9 @@ async function getUsers() {
 
 type User = Awaited<ReturnType<typeof getUsers>>[number];
 
-function UserForm({ user, isOwner }: { user?: User; isOwner: boolean }) {
+function UserForm({ user, isOwner, suggested }: {
+  user?: User; isOwner: boolean; suggested?: { id: string; name: string; email: string | null } | null;
+}) {
   const roleOptions = adminRoles.filter(role => isOwner || role !== "owner").map((role) => ({
     value: role,
     label: roleLabels[role],
@@ -37,9 +40,13 @@ function UserForm({ user, isOwner }: { user?: User; isOwner: boolean }) {
   return (
     <form action={saveAdminUser} className="grid gap-4">
       {user ? <input type="hidden" name="id" value={user.id} /> : null}
+      {!user && suggested && <>
+        <input type="hidden" name="teamMemberId" value={suggested.id} />
+        <p className="text-sm font-semibold text-indigo-950">Este acesso será vinculado à ficha de {suggested.name}.</p>
+      </>}
       <div className="grid gap-4 md:grid-cols-2">
-        <FormInput label="Nome" name="name" defaultValue={user?.name} required />
-        <FormInput label="E-mail" name="email" type="email" defaultValue={user?.email} required />
+        <FormInput label="Nome" name="name" defaultValue={user?.name ?? suggested?.name} required />
+        <FormInput label="E-mail" name="email" type="email" defaultValue={user?.email ?? suggested?.email} required />
         <FormInput
           label="E-mail institucional"
           name="institutionalEmail"
@@ -76,6 +83,8 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
   const actor = await requireCapability("manageUsers");
   const isOwner = actor.role === "owner";
   const [params, users] = await Promise.all([searchParams, getUsers()]);
+  const suggested = typeof params.equipe === "string" && /^[a-z0-9]{1,64}$/i.test(params.equipe)
+    ? await prisma.storeTeamMember.findFirst({ where: { id: params.equipe, userId: null }, select: { id: true, name: true, email: true } }) : null;
 
   return (
     <AdminPage
@@ -83,6 +92,7 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
       appearance={{ tone: "indigo", icon: Users }}
       description="Gerencie contas, permissões e links de redefinição de senha."
       saved={params.saved === "1"}
+      actions={<Button href={teamPath} variant="secondary">Ver equipe</Button>}
     >
       <AdminRecord title="Perfis disponíveis">
         <div className="grid gap-3 md:grid-cols-2">
@@ -94,9 +104,9 @@ export default async function UsuariosPage({ searchParams }: PageProps) {
           ))}
         </div>
       </AdminRecord>
-      <section className={adminPanel}>
-        <AdminSectionTitle icon={UserPlus} tone="indigo">Novo funcionário</AdminSectionTitle>
-        <UserForm isOwner={isOwner} />
+      <section id="novo-usuario" className={adminPanel + " scroll-mt-24"}>
+        <AdminSectionTitle icon={UserPlus} tone="indigo">Novo acesso</AdminSectionTitle>
+        <UserForm key={suggested?.id} isOwner={isOwner} suggested={suggested} />
       </section>
       <div className="grid gap-4">
         {users.map((user) => (

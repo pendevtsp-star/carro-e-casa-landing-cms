@@ -101,13 +101,15 @@ async function main() {
 
   await prisma.adminUser.upsert({
     where: { email },
-    update: { name, passwordHash, isActive: true, role: "owner" },
+    update: { name, passwordHash, isActive: true, role: "owner",
+      teamMember: { upsert: { create: { name }, update: { name, active: true } } } },
     create: {
       name,
       email,
       passwordHash,
       role: "owner",
       isActive: true,
+      teamMember: { create: { name } },
     },
   });
 

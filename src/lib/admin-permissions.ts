@@ -83,7 +83,7 @@ export function canAccessAdminPath(access: AdminAccess | string | null | undefin
     return can(access, "manageStore");
   }
   if (href === "/admin/pedidos") return can(access, "manageOrders");
-  if (href === "/admin/usuarios") return can(access, "manageUsers");
+  if (href === "/admin/usuarios" || href === "/admin/equipe") return can(access, "manageUsers");
   if (href === "/admin/metricas") return can(access, "viewMetrics");
   if (["/admin/configuracoes", "/admin/seo"].includes(href)) return can(access, "manageSite");
   if (["/admin/midia", "/admin/carrossel"].includes(href)) return can(access, "manageMedia");

@@ -1,9 +1,12 @@
 
 import Link from "next/link";
 import { BadgeCheck, ChevronDown, CircleCheck, CircleDollarSign, CircleX, Clock3, PackageCheck, Store, Truck } from "lucide-react";
+import { assignDeliveryCarrierAction } from "@/app/admin/operations-contacts-actions";
 import { advanceOrderAction, cancelOrderAction, confirmOrderAction, recordPaymentAction, registerInvoiceAction, registerOrderAction } from "@/app/admin/catalog-actions";
 import { AdminPage } from "@/components/admin/admin-page";
 import { adminAction, adminDangerAction, adminPanel } from "@/components/admin/admin-controls";
+import { CarrierSelect } from "@/components/admin/carrier-select";
+import { FinanceOperationForm, FinanceSubmit } from "@/components/admin/finance-operation-form";
 import { CatalogRecoveryLink } from "@/components/admin/catalog-recovery-link";
 import { Alert } from "@/components/admin/alert";
 import { FormCheckbox, FormInput, FormSelect } from "@/components/admin/form-input";
@@ -11,6 +14,8 @@ import { CurrencyInput } from "@/components/catalog/currency-input";
 import { CopyText } from "@/components/catalog/copy-text";
 import { Button } from "@/components/ui/button";
 import { requireCapability } from "@/lib/admin-auth";
+import { can } from "@/lib/admin-permissions";
+import { carriersPath, getActiveCarriers } from "@/lib/store-carriers";
 import { formatPhone, isOrderProgress, money, nextOrderProgress, orderPaymentLabel, quoteAmounts } from "@/lib/catalog";
 import { getSiteSetting } from "@/lib/content";
 import { prisma } from "@/lib/prisma";
@@ -49,7 +54,8 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeSt
 export default async function OrdersPage({ searchParams }: {
   searchParams: Promise<{ busca?: string; estado?: string; pagamento?: string; saved?: string; erro?: string }>;
 }) {
-  await requireCapability("manageOrders");
+  const user = await requireCapability("manageOrders");
+  const canManageCarriers = can(user, "manageStore");
   const query = await searchParams;
   const code = typeof query.busca === "string" ? query.busca.trim().slice(0, 30).toUpperCase() : "";
   const selected = query.estado;
@@ -58,7 +64,7 @@ export default async function OrdersPage({ searchParams }: {
   const payment = query.pagamento === "pending" || query.pagamento === "received" ? query.pagamento : undefined;
   const status = selected === "PENDING" || selected === "CANCELED" ? selected
     : selected === "UNREGISTERED" || selected === "CONFIRMED" || progress || payment ? "CONFIRMED" : undefined;
-  const [orders, site] = await Promise.all([
+  const [orders, site, carriers] = await Promise.all([
     prisma.catalogOrder.findMany({
       where: {
         status, progress, fulfillment: completedFulfillment, registered: selected === "UNREGISTERED" ? false : undefined,
@@ -68,12 +74,14 @@ export default async function OrdersPage({ searchParams }: {
       },
       orderBy: { createdAt: "desc" }, take: 50,
       omit: { repeatDetails: true, repeatCnpj: true },
-      include: { lines: { orderBy: { name: "asc" } }, repeatCustomer: { select: { phone: true } } },
+      include: { lines: { orderBy: { name: "asc" } }, repeatCustomer: { select: { phone: true } }, carrier: { select: { id: true, name: true, active: true } } },
     }),
     getSiteSetting(),
+    getActiveCarriers(),
   ]);
   return (
-    <AdminPage title="Pedidos online" description="Confirme os pedidos do WhatsApp e acompanhe o pagamento e a entrega." saved={query.saved === "1"}>
+    <AdminPage title="Pedidos online" description="Confirme os pedidos do WhatsApp e acompanhe o pagamento e a entrega." saved={query.saved === "1"}
+      actions={canManageCarriers && <Button href={carriersPath} variant="secondary"><Truck className="size-4" aria-hidden /> Transportadoras</Button>}>
       <section className={adminPanel} aria-label="Etapas dos pedidos">
         <h2 className="text-lg font-bold">Etapas dos pedidos</h2>
         <nav className="flex flex-wrap items-center gap-2" aria-label="Etapas dos pedidos">
@@ -113,6 +121,7 @@ export default async function OrdersPage({ searchParams }: {
                 {order.paidAt ? "Pago" : "Pagamento pendente"}
               </span>
             )}
+            {order.carrier && <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 text-xs text-sky-950"><Truck className="size-3.5" aria-hidden />{order.carrier.name}</span>}
             <time className="ml-auto text-sm font-normal tabular-nums text-neutral-600" dateTime={order.createdAt.toISOString()}>{dateFormat.format(order.createdAt)}</time>
             <ChevronDown className="size-4 shrink-0 text-neutral-600 group-open:rotate-180" aria-hidden />
           </summary>
@@ -154,6 +163,15 @@ export default async function OrdersPage({ searchParams }: {
               <strong>Prazo de {order.fulfillment === "PICKUP" ? "retirada" : "entrega"}</strong>
               {" · " + (order.leadTime ?? (order.status === "PENDING" ? "A combinar com o cliente" : "A consultar na conversa"))}
             </p>}
+            {order.fulfillment === "DELIVERY" && order.status !== "CANCELED" && order.progress !== "COMPLETED" &&
+              <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+                {carriers.length || order.carrier ? <FinanceOperationForm key={order.carrierId ?? "avulsa"} action={assignDeliveryCarrierAction} className="flex flex-wrap items-end gap-2">
+                  <input name="id" type="hidden" value={order.id} />
+                  <input name="previousCarrierId" type="hidden" value={order.carrierId ?? ""} />
+                  <CarrierSelect carriers={carriers} assigned={order.carrier} className="min-w-0 flex-1 basis-48" />
+                  <FinanceSubmit secondary>Salvar transportadora</FinanceSubmit>
+                </FinanceOperationForm> : <p className="text-sm text-sky-950">Nenhuma transportadora ativa para vincular.</p>}
+              </div>}
             {order.status === "PENDING" && (
               <form action={confirmOrderAction} className="grid items-end gap-3 sm:grid-cols-2">
                 <input type="hidden" name="id" value={order.id} />

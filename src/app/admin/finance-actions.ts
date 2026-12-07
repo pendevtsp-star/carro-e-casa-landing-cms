@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { requireCapability } from "@/lib/admin-auth";
+import { carriersPath } from "@/lib/store-carriers";
 import { parseCents } from "@/lib/catalog-admin-input";
 import { CatalogError, recordCatalogPayment } from "@/lib/catalog-orders";
 import { prisma } from "@/lib/prisma";
@@ -125,14 +126,17 @@ export async function savePurchaseAction(_state: FinanceResult, form: FormData):
       productId, quantity: Number(quantities[index]), unitCost: parseCents(String(costs[index] ?? ""), "o custo unitário"),
     })));
     const expected = formString(form, "expectedOn");
+    const carrier = formString(form, "carrierId");
     const result = await savePurchase({
       id: rawId ? identifier.parse(rawId) : undefined, version: formString(form, "version"),
       requestId: z.uuid().parse(formString(form, "requestId")), supplierId: identifier.parse(formString(form, "supplierId")),
+      carrierId: form.has("carrierId") ? (carrier ? identifier.parse(carrier) : null) : undefined,
       expectedOn: expected ? date(expected) : null, notes: text(form, "notes", 600) || null, lines,
     }, user.name);
     purchaseId = result.id;
   } catch (error) { return errorResult(error); }
   revalidateFinance();
+  revalidatePath(carriersPath);
   redirect(purchasesPath + "/" + purchaseId + "?saved=1");
 }
 
